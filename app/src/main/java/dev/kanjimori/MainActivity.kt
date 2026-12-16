@@ -189,7 +189,7 @@ class MainActivity : ComponentActivity() {
                                 Text(tr(when {
                                     study.learned(e) -> R.string.tree
                                     study.seen(e) -> R.string.seed
-                                    else -> R.string.new
+                                    else -> R.string.new_card
                                 }), color = tea)
                             }
                             HorizontalDivider()
