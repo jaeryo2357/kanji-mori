@@ -27,7 +27,7 @@
 <string name="retry">아직 헷갈리는 문제가 있어요. 다시 풀어 볼까요?</string>
 <string name="done">이번 학습을 마쳤어요</string>
 <string name="home">홈으로</string>
-<string name="new">새 한자</string>
+<string name="new_card">새 한자</string>
 <string name="seed">새싹</string>
 <string name="tree">나무</string>
 <string name="recall">먼저 소리 내어 답해 보세요.</string>
