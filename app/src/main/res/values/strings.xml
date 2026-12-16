@@ -1,0 +1,34 @@
+<resources>
+<string name="app_name">칸지모리</string>
+<string name="today">오늘의 학습</string>
+<string name="review">복습할 문제  %1$d개</string>
+<string name="new_count">새 한자  %1$d자</string>
+<string name="start">학습 시작하기</string>
+<string name="complete">오늘의 학습을 마쳤어요</string>
+<string name="dictionary">한자 도감</string>
+<string name="forest">나의 숲</string>
+<string name="status">학습한 한자 %1$d / %2$d자   ·   기억에 남은 한자 %3$d자</string>
+<string name="progress">남은 문제  %1$d개</string>
+<string name="back">돌아가기</string>
+<string name="mnemonic">연상 이야기</string>
+<string name="on_read">대표 음독</string>
+<string name="kun_read">대표 훈독</string>
+<string name="listen">%1$s 발음 듣기</string>
+<string name="tts_missing">일본어 음성을 사용할 수 없어요. 기기의 음성 합성 설정을 확인해 주세요.</string>
+<string name="check">기억 확인하기</string>
+<string name="meaning">어떤 뜻인가요?</string>
+<string name="read">어떻게 읽을까요?</string>
+<string name="reveal">정답 확인하기</string>
+<string name="again">다시 볼래요</string>
+<string name="correct">기억했어요</string>
+<string name="note">뜻과 두 단어를 각각 다른 날에 세 번 이상 연속으로 떠올리면 나무가 자라요.</string>
+<string name="trees">자란 나무  %1$d그루</string>
+<string name="empty">첫 한자를 익혀 보세요.</string>
+<string name="retry">아직 헷갈리는 문제가 있어요. 다시 풀어 볼까요?</string>
+<string name="done">이번 학습을 마쳤어요</string>
+<string name="home">홈으로</string>
+<string name="new">새 한자</string>
+<string name="seed">새싹</string>
+<string name="tree">나무</string>
+<string name="recall">먼저 소리 내어 답해 보세요.</string>
+</resources>
