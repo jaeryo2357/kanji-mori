@@ -1,7 +1,3 @@
-apply plugin: 'com.android.library'
-apply plugin: 'org.jetbrains.kotlin.android'
-apply plugin: 'org.jetbrains.kotlin.plugin.compose'
-
 def catalog = extensions.getByType(VersionCatalogsExtension).named("libs")
 android {
     namespace = "dev.kanjimori." + project.name
