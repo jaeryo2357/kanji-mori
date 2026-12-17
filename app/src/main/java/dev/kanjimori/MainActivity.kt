@@ -70,7 +70,9 @@ class MainActivity : ComponentActivity() {
 
 
 @Composable
-private fun App(st: StudyState, send: (Intent) -> Unit, speak: (String) -> Unit) {
+private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> Unit) {
+    // Retained NavEntry content must read the latest committed state.
+    val st by rememberUpdatedState(current)
     val tab = st.tab
     fun select(i: Int) = send(Intent.Tab(i))
     var page by rememberSaveable { mutableStateOf("tabs") }
@@ -80,9 +82,7 @@ private fun App(st: StudyState, send: (Intent) -> Unit, speak: (String) -> Unit)
     var day by remember { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    val queue = st.queue
-    val answers = st.answers
-    val incomplete = st.incomplete
+    val answerCount = st.answers.size
     var starting by remember { mutableStateOf<Intent.Begin?>(null) }
     LaunchedEffect(st.session, starting) {
         if (starting?.seed == st.session.seed) {
@@ -102,8 +102,8 @@ private fun App(st: StudyState, send: (Intent) -> Unit, speak: (String) -> Unit)
         }
     }
     LaunchedEffect(tab,page,index,pos) { state.scrollTo(0) }
-    LaunchedEffect(page,pos,answers.size) {
-        if(page=="quiz" && answers.size>pos) {
+    LaunchedEffect(page,pos,answerCount) {
+        if(page=="quiz" && answerCount>pos) {
             delay(320)
             state.animateScrollTo(state.maxValue)
         }
@@ -123,7 +123,7 @@ private fun App(st: StudyState, send: (Intent) -> Unit, speak: (String) -> Unit)
         starting = event
         send(event)
     }
-    fun ask(action:()->Unit) { if(incomplete) pending=action else action() }
+    fun ask(action:()->Unit) { if(st.incomplete) pending=action else action() }
     fun startCourse(i:Int) { start(course(st.groups[i],st.rounds(i)),i) }
     fun detail(e:Entry) { index=st.entries.indexOf(e); page="detail" }
     BackHandler(top && tab!=0) { back() }
@@ -132,7 +132,7 @@ private fun App(st: StudyState, send: (Intent) -> Unit, speak: (String) -> Unit)
         confirmButton={TextButton({pending?.invoke();pending=null}){Text(s(R.string.new_quiz))}},
         dismissButton={TextButton({pending=null}){Text(s(R.string.cancel))}})
 
-    fun resume() { pos = answers.size; page = "quiz" }
+    fun resume() { pos = st.answers.size; page = "quiz" }
     fun mistakes() = ask { start(st.misses.shuffled()) }
     Scaffold(containerColor=if(top) Fog else White,contentWindowInsets=WindowInsets.safeDrawing,
         bottomBar={
@@ -152,7 +152,9 @@ private fun App(st: StudyState, send: (Intent) -> Unit, speak: (String) -> Unit)
                 onBack = { back() },
                 entryProvider = { route ->
                     NavEntry(route) {
-                        if (page == route) key(tab, pos, index) {
+                        val queue = st.queue
+                        val answers = st.answers
+                        if (page == route) key(st.tab, pos, index) {
                             Column(Modifier.widthIn(max=600.dp).fillMaxWidth().verticalScroll(state)
                                 .padding(horizontal=20.dp,vertical=16.dp),
                                 horizontalAlignment=center,verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -171,7 +173,7 @@ private fun App(st: StudyState, send: (Intent) -> Unit, speak: (String) -> Unit)
                                     IconButton({page="tabs"}){ Icon(Icons.Default.Close,s(R.string.close)) }
                                 }
                                 when(page) {
-                                    "tabs" -> when(tab) {
+                                    "tabs" -> when(st.tab) {
                                         0 -> HomeScreen(st, day, ::resume, ::open,
                                             { ask { start(st.due(day)) } },
                                             { ask { startCourse(st.active) } }, ::select, ::detail)
