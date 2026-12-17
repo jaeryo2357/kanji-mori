@@ -8,7 +8,7 @@ lifecycle = "2.9.4"
 benchmark = "1.4.1"
 [libraries]
 bom = "androidx.compose:compose-bom:2025.11.01"
-material = "androidx.compose.material3:material3"
+material = { module = "androidx.compose.material3:material3" }
 icons = "androidx.compose.material:material-icons-core:1.7.8"
 activity = "androidx.activity:activity-compose:1.11.0"
 nav = "androidx.navigation3:navigation3-ui:1.0.0"
