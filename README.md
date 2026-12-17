@@ -19,10 +19,38 @@
 
 ## 빌드
 
-JDK 17, Gradle 8.13, Android SDK 35를 사용합니다. 최소 Android 버전은 8.0입니다.
+JDK 17, Gradle 8.13, Android SDK 36를 사용합니다. 최소 Android 버전은 8.0입니다.
 
 ```sh
-gradle testDebugUnitTest assembleDebug
+gradle :core:domain:test :app:testDebugUnitTest :app:assembleDebug
 ```
 
 테스트는 전체 문항의 정답 유일성, 중복된 가나 타일, 과정별 문제 구성과 복습일 경계를 확인합니다. [학습 자료](app/src/main/res/raw/lessons.txt)에는 각 한자의 대표 읽기만 수록했습니다.
+
+## 구조와 데이터 흐름
+
+| 모듈 | 책임 |
+| --- | --- |
+| `:app` | Hilt 의존성 조립, ViewModel, Navigation 3, 음성 합성 |
+| `:feature:home`, `:feature:study`, `:feature:quiz`, `:feature:dictionary`, `:feature:statistics` | 학습 상태를 표시하고 사용자 입력 전달 |
+| `:core:designsystem` | 공용 Compose 컴포넌트, 색상, 문구 |
+| `:core:domain`, `:core:model` | JVM에서 동작하는 문항 생성, 채점, 복습 일정, 상태 모델 |
+| `:core:data` | 학습 자료 로딩, Room, DataStore, 이전 기록 가져오기 |
+| `:core:testing`, `:benchmark` | 테스트용 저장소, 시작 시간 측정과 프로필 생성 |
+
+정답을 누르면 ViewModel이 입력을 순서대로 처리합니다. 도메인의 `reduce`는 현재 문항과 답안 수를 대조해 같은 위치의 중복 제출을 무시합니다. 저장이 끝나면 `StudyStore`의 StateFlow가 새 상태를 전달합니다. 화면 이동과 스크롤 위치는 Compose가 관리합니다.
+
+기존 퀴즈 앱과 패키지명 및 서명이 같으면 첫 실행 때 `quiz-v1`을 읽습니다. Room에 스냅샷이 있으면 다시 가져오지 않습니다. 오답, 복습일, 답안, 보기 순서를 결정하는 시드와 통계는 한 번에 저장합니다. 마지막 탭은 DataStore로 관리합니다. 현재는 매번 전체 기록을 직렬화하므로 학습 데이터가 커지면 일별 통계와 문항 기록을 테이블로 분리할 수 있습니다.
+
+## 검증
+
+GitHub Actions의 Android 워크플로는 푸시 시 단위 테스트와 빌드를 실행하고 디버그 APK 및 테스트 보고서를 보관합니다. 수동 실행에서는 초기 상태의 에뮬레이터에서 첫 문제 채점 후 화면 재생성도 확인합니다. CI의 디버그 서명 키가 달라질 수 있으므로 학습 기록을 유지하려면 동일한 키로 업데이트하세요.
+
+성능 검증에는 API 28 이상 실기기를 연결합니다. 첫 학습을 여는 시나리오는 학습 이력이 없는 테스트 기기를 기준으로 합니다.
+
+```sh
+gradle :app:generateReleaseBaselineProfile
+gradle :benchmark:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.kanjimori.benchmark.Startup
+```
+
+프로필 생성 후 결과 파일을 검토합니다. 시작 시간 테스트는 사전 컴파일을 끈 상태로 콜드 스타트를 5회 측정합니다. 프로필 적용 효과를 비교하려면 같은 기기에서 프로필을 포함한 빌드와 부분 컴파일 조건도 측정해야 합니다.
