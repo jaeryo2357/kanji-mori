@@ -30,10 +30,15 @@ jobs:
         with:
           name: unit-test-reports
           path: '**/build/reports/tests/'
+      - name: Allow this ephemeral runner to use hardware acceleration
+        if: github.event_name == 'workflow_dispatch'
+        run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
       - name: Run Compose smoke test
         if: github.event_name == 'workflow_dispatch'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 180
           arch: x86_64
           script: gradle :app:connectedDebugAndroidTest
