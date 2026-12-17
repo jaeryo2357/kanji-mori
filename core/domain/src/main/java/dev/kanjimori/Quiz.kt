@@ -1,6 +1,7 @@
 package dev.kanjimori
 
 import kotlin.random.Random
+import kotlin.math.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -10,14 +11,14 @@ data class Item(val e: Entry, val kind: Kind) {
         Kind.Meaning -> e.glyph
         Kind.Glyph -> e.meaning
         Kind.On -> e.f[4]
-        Kind.Kun, Kind.Tiles -> e.f[8]
+        Kind.Kun, Kind.Tiles, Kind.Recall -> e.f[8]
         Kind.Sentence -> e.f[12]
     }
     val answer get() = when(kind) {
         Kind.Meaning -> e.meaning
         Kind.Glyph -> e.glyph
         Kind.On -> e.f[5]
-        Kind.Kun, Kind.Tiles -> e.f[9]
+        Kind.Kun, Kind.Tiles, Kind.Recall -> e.f[9]
         Kind.Sentence -> e.f[14]
     }
     val sound get() = when(kind) {
@@ -26,6 +27,7 @@ data class Item(val e: Entry, val kind: Kind) {
         else -> e.f[9]
     }
     fun choices(all: List<Entry>, seed: Int): List<String> {
+        if (kind == Kind.Recall) return emptyList()
         val rng = Random(seed)
         if (kind == Kind.Sentence) return e.f.subList(14,18).shuffled(rng)
         if (kind == Kind.Tiles) {
@@ -33,12 +35,7 @@ data class Item(val e: Entry, val kind: Kind) {
             return (answer.toList() + fillers.toList().shuffled(rng).take(8-answer.length))
                 .shuffled(rng).map { it.toString() }
         }
-        val near = when(e.glyph) {
-            "休","体" -> "休体木本"
-            "林","森" -> "林森木本"
-            "上","下" -> "上下中小"
-            else -> ""
-        }
+        val near = similarSets.firstOrNull { e.glyph in it }.orEmpty()
         val pool = all.shuffled(rng).sortedByDescending { it.glyph in near }
         val others = if(kind==Kind.On && e.glyph=="休")
             listOf("きょうじつ","きゅうにち","きょじつ")
@@ -49,7 +46,7 @@ data class Item(val e: Entry, val kind: Kind) {
         val detail = when(kind) {
             Kind.Meaning,Kind.Glyph -> e.hint
             Kind.On -> e.example(4)
-            Kind.Kun,Kind.Tiles -> e.example(8)
+            Kind.Kun,Kind.Tiles,Kind.Recall -> e.example(8)
             Kind.Sentence -> prompt.replace("（　）",answer)+"\n"+e.f[13]
         }
         if (selected == answer || kind !in listOf(Kind.Meaning, Kind.Glyph)) return detail
@@ -71,6 +68,12 @@ fun course(group: List<Entry>, round: Int): List<Item> {
     return out.distinct()
 }
 
+
+private val similarSets = listOf("休体木本", "林森木本", "上下中小", "日目白百", "人入八大",
+    "左右友外", "土十千午", "天大本木", "間聞見目", "語読話書", "月円日明")
+
+fun String.hiragana() = java.text.Normalizer.normalize(trim(), java.text.Normalizer.Form.NFKC)
+    .map { if (it in 'ァ'..'ヶ') it - 96 else it }.joinToString("")
 
 class Catalog(val entries: List<Entry>) {
     val groups = entries.take(25).chunked(5) + entries.drop(25).chunked(6)
@@ -97,15 +100,60 @@ data class StudyState(val catalog: Catalog, val progress: Progress, val tab: Int
     fun due(day: Long) = catalog.bank.values.filter { (progress.reviews[it.id]?.due ?: Long.MAX_VALUE) <= day }
     fun viewed(e: Entry, day: Long) = progress.visits[e.glyph] == day
     fun rounds(i: Int) = progress.rounds[i] ?: 0
+    fun mastered(e: Entry) = Kind.entries.count {
+        val review = progress.reviews[Item(e, it).id]
+        review != null && !review.missed && review.level >= 2
+    }
+
+    fun recallPractice(): List<Item> = groups[active].map { Item(it, Kind.Recall) }
+
+    fun contrastPractice(): List<Item> {
+        val candidates = similarSets.filter { set -> set.all { glyph -> "$glyph" + Kind.Glyph.code in catalog.bank } }
+        val set = candidates.shuffled().maxByOrNull { group ->
+            group.sumOf { glyph ->
+                val review = progress.reviews["$glyph" + Kind.Glyph.code]
+                when {
+                    review == null -> 1L
+                    review.missed -> 3L
+                    else -> 0L
+                }
+            }
+        } ?: return emptyList()
+        return set.map { catalog.bank.getValue("$it" + Kind.Glyph.code) }.shuffled()
+    }
+
     val active get() = if (incomplete && session.group in groups.indices) session.group else groups.indices.minBy(::rounds)
 }
 
-private val intervals = listOf(0, 1, 3, 7, 14, 30, 60)
+// FSRS-4.5, binary grading (Again / Good), target retention 0.9.
+// https://github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm
+private val legacyDays = listOf(0, 1, 3, 7, 14, 30, 60)
 
 fun Review.grade(day: Long, correct: Boolean): Review {
     if (correct && day < due) return this
-    val next = if (correct) (level + 1).coerceAtMost(intervals.lastIndex) else 0
-    return Review(next, day + intervals[next], !correct)
+    val legacy = legacyDays[level.coerceIn(legacyDays.indices)]
+    val s = stability.takeIf { it > 0 } ?: legacy.toDouble()
+    val d = difficulty.takeIf { it > 0 } ?: 5.1618
+    val elapsed = (day - (lastDay ?: (due - legacy))).coerceAtLeast(0)
+    val r = (1 + 19.0 / 81 * elapsed / s.coerceAtLeast(0.1)).pow(-0.5)
+    val nextD = when {
+        s == 0.0 -> if (correct) 5.1618 else 5.1618 + 2 * 1.2298
+        elapsed == 0L && missed -> d
+        else -> 0.031 * 5.1618 + 0.969 * (d + if (correct) 0.0 else 2 * 0.8975)
+    }.coerceIn(1.0, 10.0)
+    val nextS = when {
+        s == 0.0 -> if (correct) 3.7145 else 0.4872
+        elapsed == 0L && missed -> s
+        correct -> s * (1 + exp(1.6474) * (11 - d) * s.pow(-0.1367) * expm1(1.0461 * (1 - r)))
+        else -> min(s, 2.1072 * d.pow(-0.0793) * ((s + 1).pow(0.3246) - 1) * exp(1.587 * (1 - r)))
+    }.coerceIn(0.1, 36500.0)
+    // Failed cards remain available immediately, then return tomorrow after correction.
+    val interval = when {
+        !correct -> 0
+        missed && elapsed == 0L -> 1
+        else -> nextS.roundToInt().coerceAtLeast(1)
+    }
+    return Review(if (correct) level + 1 else 0, day + interval, !correct, nextS, nextD, day)
 }
 
 sealed interface Intent {
@@ -132,13 +180,15 @@ fun StudyState.reduce(event: Intent, day: Long): StudyState {
         is Intent.Submit -> {
             val q = event.question
             if (event.position != answers.size || queue.getOrNull(event.position) != q) return this
-            val ok = q.answer == event.choice
+            val choice = if (q.kind == Kind.Recall) event.choice.hiragana() else event.choice
+            if (q.kind == Kind.Recall && (choice.isBlank() || choice.any { it !in 'ぁ'..'ゖ' && it != 'ー' })) return this
+            val ok = q.answer == choice
             val review = (p.reviews[q.id] ?: Review()).grade(day, ok)
             val type = q.kind.code
             val i = session.group
             val finished = event.position == queue.lastIndex && i in groups.indices
             copy(progress = p.copy(
-                session = session.copy(answers = answers + event.choice, tiles = ""),
+                session = session.copy(answers = answers + choice, tiles = ""),
                 reviews = p.reviews + (q.id to review),
                 visits = p.visits + (q.e.glyph to day),
                 daily = p.daily + (day to (p.daily[day] ?: Score()).add(ok)),
