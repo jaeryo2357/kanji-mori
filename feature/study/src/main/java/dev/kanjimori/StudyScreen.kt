@@ -34,7 +34,7 @@ import dev.kanjimori.designsystem.R
     repeat(2) { i ->
         val idx=4+4*i
         Row(fill,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap) {
-            Badge(s(if(i==0) R.string.on_read else R.string.kun_read))
+            Badge(s(if(i==0) R.string.on_read else if(e.hasKun) R.string.kun_read else R.string.extra_read))
             Column(Modifier.weight(1f)) {
                 Label(e.readings[i],17,bold=true)
                 Label(e.example(idx),14,Gray)
@@ -46,7 +46,7 @@ import dev.kanjimori.designsystem.R
 }
 
 @Composable
-fun ColumnScope.StudyScreen(st: StudyState, resume: () -> Unit, review: () -> Unit, open: (Int) -> Unit) {
+fun ColumnScope.StudyScreen(st: StudyState, resume: () -> Unit, review: () -> Unit, practice: (List<Item>) -> Unit, open: (Int) -> Unit) {
     val titles = stringArrayResource(R.array.courses)
     val incomplete = st.incomplete
     val misses = st.misses
@@ -54,6 +54,8 @@ fun ColumnScope.StudyScreen(st: StudyState, resume: () -> Unit, review: () -> Un
     Label(s(R.string.learn_desc),14,Gray,modifier=fill)
     if(incomplete) Action(s(R.string.resume)){resume()}
     if(misses.isNotEmpty()) Action(s(R.string.wrong_review,misses.size),Sky,Blue){review()}
+    Action(s(R.string.recall_practice, titles[st.active])) { practice(st.recallPractice()) }
+    Action(s(R.string.contrast_practice), Sky, Blue) { practice(st.contrastPractice()) }
     st.groups.forEachIndexed { i,items ->
         Row(fill.clip(round(20)).background(White).clickable {open(i)}.padding(18.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap) {
@@ -65,4 +67,26 @@ fun ColumnScope.StudyScreen(st: StudyState, resume: () -> Unit, review: () -> Un
             Label(s(R.string.rounds,st.rounds(i)),12,Gray)
         }
     }
+}
+
+@Composable
+fun ColumnScope.Mastery(st: StudyState, entry: Entry, day: Long, practice: () -> Unit) {
+    val types = stringArrayResource(R.array.types)
+    Panel(Sky) {
+        Label(s(R.string.mastery, st.mastered(entry), Kind.entries.size), 18, Blue, true)
+        Label(s(R.string.mastery_rule), 14, Gray)
+        Kind.entries.forEach { kind ->
+            val record = st.progress.reviews[Item(entry, kind).id]
+            Line {
+                Label(types[kind.code])
+                val status = when {
+                    record == null -> s(R.string.unseen)
+                    record.due <= day -> s(R.string.due_today)
+                    else -> s(R.string.due_later, record.due - day)
+                }
+                Label(status, 14, if (record?.missed == true) Red else Gray)
+            }
+        }
+    }
+    Action(s(R.string.practice_one), onClick = practice)
 }
