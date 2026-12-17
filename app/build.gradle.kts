@@ -1,30 +1,54 @@
 plugins {
-    id("com.android.application") version "8.11.1"
-    id("org.jetbrains.kotlin.android") version "2.2.20"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
+    alias(libs.plugins.application)
+    alias(libs.plugins.android)
+    alias(libs.plugins.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
+    alias(libs.plugins.baseline)
 }
 android {
     namespace = "dev.kanjimori"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "dev.kanjimori"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
         versionName = "0.1"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    buildTypes { getByName("debug") { applicationIdSuffix = ".quiz" } }
+    buildTypes {
+        debug { applicationIdSuffix = ".quiz" }
+        release { isMinifyEnabled = false }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
-kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2025.05.01"))
-    implementation("androidx.compose.material:material-icons-core:1.7.8")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.activity:activity-compose:1.10.1")
-    testImplementation("junit:junit:4.13.2")
+    implementation(project(":core:domain"))
+    implementation(project(":core:data"))
+    implementation(project(":core:designsystem"))
+    listOf("home","study","quiz","dictionary","statistics").forEach {
+        implementation(project(":feature:$it"))
+    }
+    implementation(platform(libs.bom))
+    implementation(libs.material)
+    implementation(libs.icons)
+    implementation(libs.activity)
+    implementation(libs.nav)
+    implementation(libs.lifecycleCompose)
+    implementation(libs.viewmodel)
+    implementation(libs.hilt)
+    ksp(libs.hiltCompiler)
+    implementation(libs.profile)
+    baselineProfile(project(":benchmark"))
+    testImplementation(libs.junit)
+    androidTestImplementation(platform(libs.bom))
+    androidTestImplementation(libs.androidJunit)
+    androidTestImplementation(libs.runner)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
