@@ -45,13 +45,33 @@ class StudyStoreTest {
     }
 
     @Test fun intervalsAndSameDayPractice() {
-        var review = Review()
-        for (gap in listOf(1, 3, 7, 14, 30, 60, 60)) {
-            val today = review.due
-            review = review.grade(today, true)
-            assertEquals(today + gap, review.due)
-            assertEquals(review, review.grade(today, true))
-        }
-        assertEquals(Review(0, 1, true), review.grade(1, false))
+        val first = Review().grade(10, true)
+        assertEquals(14L, first.due)
+        assertEquals(first, first.grade(10, true))
+        assertEquals(first, first.grade(13, true))
+        val remembered = first.grade(14, true)
+        assertTrue(remembered.stability > first.stability)
+        val forgotten = first.grade(14, false)
+        assertEquals(14L, forgotten.due)
+        assertTrue(forgotten.difficulty > first.difficulty)
+        assertEquals(15L, forgotten.grade(14, true).due)
+        val old = Json.decodeFromString<Review>("""{"level":2,"due":17}""")
+        assertEquals(old, old.grade(16, true))
+        assertTrue(old.grade(17, true).due > 17)
+    }
+
+    @Test fun directInputAndMastery() {
+        val e = Entry(entry.f.toMutableList().apply { this[9] = "やすむ" })
+        val q = Item(e, Kind.Recall)
+        val begin = Intent.Begin(listOf(q))
+        val start = StudyState(Catalog(listOf(e)), Progress()).reduce(begin, 10)
+        assertEquals(start, start.reduce(Intent.Submit(q, " ", 0), 10))
+        val submit = Intent.Submit(q, " ﾔｽﾑ ", 0)
+        val first = start.reduce(submit, 10)
+        assertEquals(listOf("やすむ"), first.answers)
+        assertEquals(0, first.mastered(e))
+        val second = first.reduce(begin, 14).reduce(submit, 14)
+        assertEquals(1, second.mastered(e))
+        assertEquals(0, second.reduce(begin, 15).reduce(Intent.Submit(q, "やすみ", 0), 15).mastered(e))
     }
 }
