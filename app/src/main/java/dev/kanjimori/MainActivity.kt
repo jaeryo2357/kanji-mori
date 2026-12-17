@@ -177,7 +177,7 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
                                         0 -> HomeScreen(st, day, ::resume, ::open,
                                             { ask { start(st.due(day)) } },
                                             { ask { startCourse(st.active) } }, ::select, ::detail)
-                                        1 -> StudyScreen(st, ::resume, ::mistakes) { ask { open(it) } }
+                                        1 -> StudyScreen(st, ::resume, ::mistakes, { items -> ask { start(items) } }) { ask { open(it) } }
                                         2 -> DictionaryScreen(st, ::detail)
                                         3 -> StatisticsScreen(st, day, ::mistakes)
                                         else -> Unit
@@ -193,7 +193,13 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
                                         }
                                         if(index<list.lastIndex) TextButton({startCourse(unit)}){Text(s(R.string.quiz_only))}
                                     }
-                                    "detail" -> Lesson(st.entries[index],speak)
+                                    "detail" -> {
+                                        val entry = st.entries[index]
+                                        Lesson(entry, speak)
+                                        Mastery(st, entry, day) {
+                                            ask { start(listOf(Item(entry, Kind.Recall))) }
+                                        }
+                                    }
                                     "quiz" -> Quiz(st, { send(Intent.Tiles(it, pos)) }, queue, pos, answers, speak,
                                         { send(Intent.Submit(queue[pos], it, pos)) }) {
                                         if (pos == queue.lastIndex) page = "result" else pos++
