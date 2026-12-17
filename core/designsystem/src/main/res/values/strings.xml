@@ -2,10 +2,10 @@
 <string name="brand">칸지모리</string>
 <string name="tts_missing">일본어 음성을 사용할 수 없어요. 기기의 음성 합성 설정을 확인해 주세요.</string>
 <string-array name="nav"><item>홈</item><item>학습</item><item>도감</item><item>기록</item></string-array>
-<string-array name="courses"><item>사람과 나무</item><item>하늘과 물</item><item>자연과 사물</item><item>사람과 감각</item><item>하나부터 다섯까지</item><item>위치와 크기, 빛</item></string-array>
-<string-array name="types"><item>의미 찾기</item><item>한자 찾기</item><item>음독 단어</item><item>훈독 단어</item><item>발음 조립</item><item>문장 완성</item></string-array>
-<string-array name="prompts"><item>이 한자는 어떤 뜻일까요?</item><item>알맞은 한자를 골라 주세요.</item><item>이 단어는 어떻게 읽을까요?</item><item>훈독으로 어떻게 읽을까요?</item><item>히라가나를 순서대로 눌러 주세요.</item><item>빈칸에 알맞은 말을 골라 주세요.</item></string-array>
-<string name="basic">기초 과정</string>
+<string-array name="courses"><item>사람과 나무</item><item>하늘과 물</item><item>자연과 사물</item><item>사람과 감각</item><item>하나부터 다섯까지</item><item>위치와 크기, 빛</item><item>여섯부터 백까지</item><item>큰 수와 단위</item><item>해와 시간</item><item>동서남북과 좌우</item><item>위치와 이동</item><item>가족과 친구</item><item>학교와 이름</item><item>말하고 읽고 쓰기</item><item>이동과 생활</item><item>색과 날씨</item></string-array>
+<string-array name="types"><item>의미 찾기</item><item>한자 찾기</item><item>음독 단어</item><item>단어 읽기</item><item>발음 조립</item><item>문장 완성</item><item>직접 입력</item></string-array>
+<string-array name="prompts"><item>이 한자는 어떤 뜻일까요?</item><item>알맞은 한자를 골라 주세요.</item><item>이 단어는 어떻게 읽을까요?</item><item>이 단어를 어떻게 읽을까요?</item><item>히라가나를 순서대로 눌러 주세요.</item><item>빈칸에 알맞은 말을 골라 주세요.</item><item>보기 없이 히라가나로 적어 보세요.</item></string-array>
+<string name="basic">N5 연습</string>
 <string name="greeting">오늘도 가볍게\n한자 %1$d자를 익혀볼까요?</string>
 <string name="intro">모양을 이해하고 퀴즈로 기억해요.</string>
 <string name="lesson_no">학습  %1$02d</string>
@@ -62,4 +62,15 @@
 <string name="cancel">취소</string>
 <string name="new_quiz">새 퀴즈 시작</string>
 <string name="saved">다시 풀면 오답노트에서 지울 수 있어요.</string>
+<string name="extra_read">추가 읽기</string>
+<string name="type_reading">히라가나 입력</string>
+<string name="kana_only">일본어 키보드로 가나만 입력해 주세요.</string>
+<string name="recall_practice">%1$s · 읽기 직접 입력</string>
+<string name="contrast_practice">닮은 한자 구별하기 · 4문제</string>
+<string name="mastery">익힌 유형 %1$d / %2$d</string>
+<string name="mastery_rule">복습일에 다시 맞힌 유형을 익힌 것으로 표시해요. 틀리면 다시 연습해요.</string>
+<string name="due_today">오늘 복습</string>
+<string name="due_later">%1$d일 뒤</string>
+<string name="unseen">미학습</string>
+<string name="practice_one">이 글자 읽기 직접 입력</string>
 </resources>

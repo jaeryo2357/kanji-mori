@@ -29,5 +29,13 @@ class QuizUiTest {
         find("정답이에요!").assertExists()
         find("다음 문제").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         find("2 / 8").assertExists()
+        compose.onNodeWithContentDescription("닫기").performSemanticsAction(SemanticsActions.OnClick)
+        find("학습").performSemanticsAction(SemanticsActions.OnClick)
+        find("사람과 나무 · 읽기 직접 입력").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        find("새 퀴즈 시작").performSemanticsAction(SemanticsActions.OnClick)
+        find("1 / 5").assertExists()
+        compose.onNode(hasSetTextAction()).performTextInput("やすむ")
+        find("채점하기").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        find("정답이에요!").assertExists()
     }
 }

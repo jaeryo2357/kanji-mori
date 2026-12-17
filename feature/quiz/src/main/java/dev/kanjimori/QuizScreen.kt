@@ -7,6 +7,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,7 +31,11 @@ import dev.kanjimori.designsystem.R
     val picked=answers.getOrNull(pos)
     val ok=picked==q.answer
     val assembly=q.kind==Kind.Tiles
-    val opts=remember(q,pos,st.session.seed) { q.choices(st.entries,st.session.seed+pos) }
+    val opts=remember(q,pos,st.session.seed) {
+        if (queue.size == 4 && queue.all { it.kind == Kind.Glyph })
+            queue.map { it.answer }.shuffled(kotlin.random.Random(st.session.seed + pos))
+        else q.choices(st.entries,st.session.seed+pos)
+    }
     val score=answers.indices.count { answers[it]==queue[it].answer }
     val haptic=LocalHapticFeedback.current
     fun grade(value:String) {
@@ -51,7 +57,27 @@ import dev.kanjimori.designsystem.R
         Label(q.prompt,size,bold=q.kind==Kind.Glyph,jp=q.kind!=Kind.Glyph)
         if(q.kind==Kind.Sentence) Label(q.e.f[13],16,Gray)
     }
-    if(assembly && picked==null) {
+    if (q.kind == Kind.Recall) {
+        if (picked == null) {
+            val focus = LocalFocusManager.current
+            var input by rememberSaveable(st.session.seed, pos) { mutableStateOf("") }
+            val kana = input.hiragana()
+            val valid = kana.isNotEmpty() && kana.all { it in 'ぁ'..'ゖ' || it == 'ー' }
+            OutlinedTextField(
+                value = input,
+                onValueChange = { if (it.length <= 32) input = it },
+                label = { Text(s(R.string.type_reading)) },
+                singleLine = true,
+                isError = input.isNotBlank() && !valid,
+                modifier = fill
+            )
+            if (input.isNotBlank() && !valid) Label(s(R.string.kana_only), 14, Red)
+            Action(s(R.string.grade), enabled = valid) {
+                focus.clearFocus()
+                grade(kana)
+            }
+        }
+    } else if(assembly && picked==null) {
         var chosen by remember(q,pos,st.session.seed) { mutableStateOf(st.session.tiles) }
         fun change(str:String) { chosen=str; tiles(str) }
         val letters=chosen.map { opts[it.digitToInt()] }

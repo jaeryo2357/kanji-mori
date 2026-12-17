@@ -9,14 +9,22 @@ data class Entry(val f: List<String>) {
     val hint get() = f[2]
     val parts get() = f[11]
     val kana get() = f[3].map { if (it in 'ァ'..'ヶ') it - 96 else it }.joinToString("")
-    val readings get() = listOf(f[3]+" ("+kana+")", f[7])
+    val hasKun get() = f[7] != "—"
+    val readings get() = listOf(f[3]+" ("+kana+")", if (hasKun) f[7] else f[9])
     fun example(i: Int) = f[i] + "  (" + f[i+1] + ")  ·  " + f[i+2]
 }
 
-enum class Kind(val code: Int) { Meaning(0), Glyph(1), On(2), Kun(3), Tiles(4), Sentence(5) }
+enum class Kind(val code: Int) { Meaning(0), Glyph(1), On(2), Kun(3), Tiles(4), Sentence(5), Recall(6) }
 
 @Serializable
-data class Review(val level: Int = 0, val due: Long = 0, val missed: Boolean = false)
+data class Review(
+    val level: Int = 0,
+    val due: Long = 0,
+    val missed: Boolean = false,
+    val stability: Double = 0.0,
+    val difficulty: Double = 0.0,
+    val lastDay: Long? = null
+)
 
 @Serializable
 data class Score(val total: Int = 0, val correct: Int = 0) {
