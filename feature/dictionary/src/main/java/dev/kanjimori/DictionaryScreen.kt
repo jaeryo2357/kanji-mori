@@ -20,6 +20,7 @@ import dev.kanjimori.designsystem.R
 fun ColumnScope.DictionaryScreen(st: StudyState, detail: (Entry) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     Label(s(R.string.dictionary),26,bold=true,modifier=fill)
+    Label(s(R.string.mastery_rule),14,Gray,modifier=fill)
     OutlinedTextField(query,{query=it},fill,singleLine=true,shape=round(16),
         leadingIcon={Icon(Icons.Default.Search,null)},
         placeholder={Text(s(R.string.search))},
@@ -36,9 +37,10 @@ fun ColumnScope.DictionaryScreen(st: StudyState, detail: (Entry) -> Unit) {
             Label(e.glyph,32,jp=true)
             Column(Modifier.weight(1f)) {
                 Label(e.meaning,16,bold=true)
-                Label(e.kana+"  ·  "+e.f[7],14,Gray)
+                Label(e.kana+"  ·  "+e.readings[1],14,Gray)
             }
-            Label("›",23,Gray)
+            val count = st.mastered(e)
+            Label("$count / ${Kind.entries.size}", 13, if (count > 0) Blue else Gray)
         }
     }
 }
