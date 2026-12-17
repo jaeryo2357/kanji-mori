@@ -18,7 +18,10 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
-        debug { applicationIdSuffix = ".quiz" }
+        debug {
+            // Ephemeral CI keys cannot update an installed development build.
+            applicationIdSuffix = if (System.getenv("GITHUB_ACTIONS") == "true") ".preview" else ".quiz"
+        }
         release { isMinifyEnabled = false }
     }
     buildFeatures { compose = true }
