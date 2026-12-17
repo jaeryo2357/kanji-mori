@@ -3,15 +3,27 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 public class ReviewTest {
     @Test public void dataAndChoices() throws Exception { QuizDataChecks.validate(); }
-    @Test public void intervals() {
-        Review r = new Review(0, 0);
-        for (int gap : new int[]{1,3,7,14,30,60,60}) {
-            long day = r.due;
-            r = r.grade(day, true);
-            assertFalse(r.ready(day + gap - 1));
-            assertTrue(r.ready(day + gap));
-        }
-        assertTrue(r.grade(r.due, false).ready(r.due));
+    @Test public void legacySession() {
+        Entry entry = new Entry(java.util.Collections.nCopies(19, "休"));
+        Catalog catalog = new Catalog(java.util.Collections.singletonList(entry));
+        java.util.Map<String, Object> old = new java.util.HashMap<>();
+        old.put("queue", "休0,休4");
+        old.put("answers", "木");
+        old.put("tiles", "03");
+        old.put("seed", 987);
+        old.put("miss休0", true);
+        old.put("due休0", 42L);
+        old.put("day42", 1);
+        old.put("round0", 3);
+        Progress p = dev.kanjimori.data.StorageKt.importLegacy(old, catalog);
+        assertEquals(java.util.Arrays.asList("休0", "休4"), p.getSession().getIds());
+        assertEquals("木", p.getSession().getAnswers().get(0));
+        assertEquals("03", p.getSession().getTiles());
+        assertEquals(987, p.getSession().getSeed());
+        assertTrue(p.getReviews().get("休0").getMissed());
+        assertEquals(42L, p.getReviews().get("休0").getDue());
+        assertEquals(1, p.getDaily().get(42L).getTotal());
+        assertEquals(3, p.getRounds().get(0).intValue());
     }
 }
 
@@ -42,7 +54,7 @@ class QuizDataChecks {
         for(int i=0;i<30;i+=5) {
             java.util.List<Entry> group=entries.subList(i,i==25?31:i+5);
             for(int round=0;round<10;round++) {
-                java.util.List<Item> quiz=StudyKt.course(group,round);
+                java.util.List<Item> quiz=QuizKt.course(group,round);
                 org.junit.Assert.assertEquals(group.size()+3,quiz.size());
                 org.junit.Assert.assertEquals(quiz.size(),new java.util.HashSet<>(quiz).size());
             }

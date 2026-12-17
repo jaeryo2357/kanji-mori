@@ -1,0 +1,20 @@
+def catalog = rootProject.extensions.getByType(VersionCatalogsExtension).named("libs")
+android {
+    namespace = "dev.kanjimori." + project.name
+    compileSdk = 36
+    defaultConfig { minSdk = 26 }
+    buildFeatures { compose = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation platform(catalog.findLibrary("bom").get())
+    implementation catalog.findLibrary("material").get()
+    implementation catalog.findLibrary("icons").get()
+    implementation project(":core:domain")
+    if (project.path.startsWith(":feature:")) {
+        implementation project(":core:designsystem")
+    }
+}

@@ -1,0 +1,42 @@
+[versions]
+agp = "8.11.1"
+kotlin = "2.2.20"
+ksp = "2.2.20-2.0.3"
+hilt = "2.57.2"
+room = "2.7.2"
+lifecycle = "2.9.4"
+benchmark = "1.4.1"
+[libraries]
+bom = "androidx.compose:compose-bom:2025.11.01"
+material = { module = "androidx.compose.material3:material3" }
+icons = "androidx.compose.material:material-icons-core:1.7.8"
+activity = "androidx.activity:activity-compose:1.11.0"
+nav = "androidx.navigation3:navigation3-ui:1.0.0"
+lifecycleCompose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
+serialization = "org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0"
+coroutines = "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2"
+roomRuntime = { module = "androidx.room:room-runtime", version.ref = "room" }
+roomCompiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+datastore = "androidx.datastore:datastore-preferences:1.1.7"
+hilt = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
+hiltCompiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hilt" }
+junit = "junit:junit:4.13.2"
+turbine = "app.cash.turbine:turbine:1.2.1"
+coroutinesTest = "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2"
+androidJunit = "androidx.test.ext:junit:1.2.1"
+runner = "androidx.test:runner:1.6.2"
+uiautomator = "androidx.test.uiautomator:uiautomator:2.3.0"
+macro = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmark" }
+profile = "androidx.profileinstaller:profileinstaller:1.4.1"
+[plugins]
+application = { id = "com.android.application", version.ref = "agp" }
+library = { id = "com.android.library", version.ref = "agp" }
+androidTest = { id = "com.android.test", version.ref = "agp" }
+android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+baseline = { id = "androidx.baselineprofile", version.ref = "benchmark" }
