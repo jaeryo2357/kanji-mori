@@ -166,7 +166,8 @@ import dev.kanjimori.designsystem.R
 fun ColumnScope.Results(st: StudyState, start: (List<Item>) -> Unit, home: () -> Unit) {
     val queue = st.queue
     val answers = st.answers
-    val failed=queue.filterIndexed { i,q -> answers.getOrNull(i)!=q.answer }
+    if (queue.isEmpty() || queue.size != answers.size) return
+    val failed = queue.zip(answers).filter { (question, answer) -> question.answer != answer }
     val n=queue.size
     val score=n-failed.size
     Box(Modifier.padding(top=20.dp).size(80.dp).background(Sky,round(40)),contentAlignment=Alignment.Center) {
@@ -178,10 +179,10 @@ fun ColumnScope.Results(st: StudyState, start: (List<Item>) -> Unit, home: () ->
         Label(s(R.string.score,n,score),16,Gray,modifier=Modifier.align(center))
     }
     if(failed.isNotEmpty()) {
-        Action(s(R.string.wrong_review,failed.size)){start(failed.shuffled())}
-        failed.forEach { q ->
+        Action(s(R.string.wrong_review,failed.size)){start(failed.map { it.first }.shuffled())}
+        failed.forEach { (q, selected) ->
             Label(q.prompt+"   →   "+q.answer,17,bold=true,modifier=fill)
-            Label(q.explain(answers[queue.indexOf(q)],st.entries),14,Gray,modifier=fill)
+            Label(q.explain(selected,st.entries),14,Gray,modifier=fill)
             HorizontalDivider()
         }
     } else Action(s(R.string.again)){start(queue.shuffled())}
