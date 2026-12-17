@@ -1,4 +1,4 @@
-def catalog = extensions.getByType(VersionCatalogsExtension).named("libs")
+def catalog = rootProject.extensions.getByType(VersionCatalogsExtension).named("libs")
 android {
     namespace = "dev.kanjimori." + project.name
     compileSdk = 36
