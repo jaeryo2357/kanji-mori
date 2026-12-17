@@ -20,7 +20,7 @@ android {
     buildTypes {
         debug {
             // Ephemeral CI keys cannot update an installed development build.
-            applicationIdSuffix = if (System.getenv("GITHUB_ACTIONS") == "true") ".preview.retry" else ".quiz"
+            applicationIdSuffix = if (System.getenv("GITHUB_ACTIONS") == "true") ".preview" else ".quiz"
         }
         release { isMinifyEnabled = false }
     }
