@@ -27,7 +27,7 @@ public class ReviewTest {
     }
 }
 
-class QuizDataChecks {
+class QuizDataChecks extends org.junit.Assert {
     static void validate() throws Exception {
         java.util.List<Entry> entries = new java.util.ArrayList<>();
         for (String row : java.nio.file.Files.readAllLines(
@@ -36,12 +36,20 @@ class QuizDataChecks {
             org.junit.Assert.assertEquals(19,e.getF().size());
             entries.add(e);
         }
-        org.junit.Assert.assertEquals(31,entries.size());
+        org.junit.Assert.assertEquals(89,entries.size());
+        Catalog catalog = new Catalog(entries);
+        assertEquals(16, catalog.getGroups().size());
+        for (char glyph : "日一国人年大十二本中長出三時行見月分後前生五間上東四今金九入学高円子外八六下来気小七山話女北午百書先名川千水半男西電校語土木聞食車何南万毎白天母火右読友左休父雨".toCharArray()) {
+            assertTrue(catalog.getBank().containsKey(glyph + "0"));
+        }
         for (Entry e: entries) for (Kind kind: Kind.values()) {
             Item q = new Item(e,kind);
             for(int seed=0;seed<12;seed++) {
                 java.util.List<String> choices = new java.util.ArrayList<>(q.choices(entries,seed));
-                if(kind==Kind.Tiles) {
+                if (kind == Kind.Recall) {
+                    assertTrue(choices.isEmpty());
+                    assertTrue(q.getAnswer().matches("[ぁ-ゖー]+"));
+                } else if(kind==Kind.Tiles) {
                     org.junit.Assert.assertEquals(8,choices.size());
                     for (char c:q.getAnswer().toCharArray())
                         org.junit.Assert.assertTrue(choices.remove(String.valueOf(c)));
@@ -51,8 +59,7 @@ class QuizDataChecks {
                 }
             }
         }
-        for(int i=0;i<30;i+=5) {
-            java.util.List<Entry> group=entries.subList(i,i==25?31:i+5);
+        for (java.util.List<Entry> group : catalog.getGroups()) {
             for(int round=0;round<10;round++) {
                 java.util.List<Item> quiz=QuizKt.course(group,round);
                 org.junit.Assert.assertEquals(group.size()+3,quiz.size());
