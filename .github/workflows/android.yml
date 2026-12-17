@@ -42,3 +42,8 @@ jobs:
           emulator-boot-timeout: 180
           arch: x86_64
           script: gradle :app:connectedDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'workflow_dispatch'
+        with:
+          name: compose-test-report
+          path: app/build/reports/androidTests/
