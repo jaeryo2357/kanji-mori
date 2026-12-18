@@ -28,7 +28,7 @@ fun ColumnScope.DictionaryScreen(st: StudyState, detail: (Entry) -> Unit) {
             Icon(Icons.Default.Close,s(R.string.close))
         }})
     val filtered=st.entries.filter { e ->
-        e.f.take(11).any { query.trim() in it } || query.trim() in e.kana
+        (e.f.take(11) + e.f.drop(19)).any { query.trim() in it } || query.trim() in e.kana
     }
     if(filtered.isEmpty()) Label(s(R.string.none))
     filtered.forEach { e ->
