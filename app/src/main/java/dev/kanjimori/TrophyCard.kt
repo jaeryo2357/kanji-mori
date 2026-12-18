@@ -120,6 +120,7 @@ internal fun awardCard(context: Context, stats: Cabinet, record: Boolean): Bitma
     c.restore()
     val colors = listOf("FFD956","89F9ED","FF87BA","FFFFFF")
     repeat(32) { i ->
+        if (i in 7..9) return@repeat
         val angle = i * Math.PI / 16
         c.save()
         c.translate(540f + cos(angle).toFloat() * (405 + i%3*31), 474f + sin(angle).toFloat() * (294 + i%4*25))
