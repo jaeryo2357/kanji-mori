@@ -46,6 +46,11 @@ class QuizDataChecks extends org.junit.Assert {
           for(int v = 0; v < ((kind == Kind.Meaning || kind == Kind.Glyph) ? 1 : e.getVariantCount()); v++) {
             Item q = new Item(e,kind,v);
             assertEquals(q, catalog.resolve(q.getToken()));
+            if (kind == Kind.Sentence && v > 0) {
+                int offset = v == 1 ? 19 : 22;
+                assertEquals(e.getF().get(offset), q.getAnswer());
+                assertEquals(e.getF().get(offset + 1), q.getSound());
+            }
             assertFalse(q.getPrompt().isEmpty());
             assertFalse(q.getAnswer().isEmpty());
             for(int seed=0;seed<12;seed++) {
