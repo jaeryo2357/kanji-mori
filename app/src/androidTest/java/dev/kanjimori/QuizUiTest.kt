@@ -31,6 +31,26 @@ class QuizUiTest {
     }
 
     @Test fun recreationResultsAndRetry() {
+        find("첫 퀴즈에 도전해 봐요").assertExists()
+        tap("알림 설정")
+        find("20:00").assertExists()
+        find("취소").performSemanticsAction(SemanticsActions.OnClick)
+        val device = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val context = device.targetContext
+        val reminders = DailyReminder(context)
+        check(!reminders.enabled)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            device.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val manager = context.getSystemService(android.app.NotificationManager::class.java)!!
+        val day = java.time.LocalDate.now().toEpochDay()
+        val alarm = android.content.Intent("dev.kanjimori.DAILY").putExtra("day", day)
+        fun fire() = device.runOnMainSync { DailyReceiver().onReceive(context, alarm) }
+        fire()
+        check(manager.activeNotifications.isEmpty())
+        device.runOnMainSync { reminders.save(true, 1200) }
+        fire()
+        compose.waitUntil(5000) { manager.activeNotifications.size == 1 }
         find("학습 건너뛰고 퀴즈 풀기").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         find("1 / 8").assertExists()
         compose.activityRule.scenario.recreate()
@@ -79,5 +99,13 @@ class QuizUiTest {
         tap("종료하고 결과 보기")
         find("무한 퀴즈 결과").assertExists()
         find("총 0문제 중 0문제 정답").assertExists()
+        tap("홈으로")
+        find("학습 1일차").assertExists()
+        find("1일 연속 · 총 1일 공부").assertExists()
+        find("오늘 완료").assertExists()
+        compose.waitUntil(5000) { manager.activeNotifications.isEmpty() }
+        fire()
+        check(manager.activeNotifications.isEmpty())
+        device.runOnMainSync { reminders.save(false, 1200) }
     }
 }
