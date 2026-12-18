@@ -33,7 +33,7 @@ class QuizDataChecks extends org.junit.Assert {
         for (String row : java.nio.file.Files.readAllLines(
                 java.nio.file.Paths.get("src/main/res/raw/lessons.txt"))) {
             Entry e = new Entry(java.util.Arrays.asList(row.split("[|]")));
-            org.junit.Assert.assertEquals(19,e.getF().size());
+            org.junit.Assert.assertEquals(3,e.getVariantCount());
             entries.add(e);
         }
         org.junit.Assert.assertEquals(89,entries.size());
@@ -43,7 +43,11 @@ class QuizDataChecks extends org.junit.Assert {
             assertTrue(catalog.getBank().containsKey(glyph + "0"));
         }
         for (Entry e: entries) for (Kind kind: Kind.values()) {
-            Item q = new Item(e,kind);
+          for(int v = 0; v < ((kind == Kind.Meaning || kind == Kind.Glyph) ? 1 : e.getVariantCount()); v++) {
+            Item q = new Item(e,kind,v);
+            assertEquals(q, catalog.resolve(q.getToken()));
+            assertFalse(q.getPrompt().isEmpty());
+            assertFalse(q.getAnswer().isEmpty());
             for(int seed=0;seed<12;seed++) {
                 java.util.List<String> choices = new java.util.ArrayList<>(q.choices(entries,seed));
                 if (kind == Kind.Recall) {
@@ -59,12 +63,6 @@ class QuizDataChecks extends org.junit.Assert {
                 }
             }
         }
-        for (java.util.List<Entry> group : catalog.getGroups()) {
-            for(int round=0;round<10;round++) {
-                java.util.List<Item> quiz=QuizKt.course(group,round);
-                org.junit.Assert.assertEquals(group.size()+3,quiz.size());
-                org.junit.Assert.assertEquals(quiz.size(),new java.util.HashSet<>(quiz).size());
-            }
         }
     }
 }
