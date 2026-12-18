@@ -33,16 +33,36 @@ class QuizDataChecks extends org.junit.Assert {
         for (String row : java.nio.file.Files.readAllLines(
                 java.nio.file.Paths.get("src/main/res/raw/lessons.txt"))) {
             Entry e = new Entry(java.util.Arrays.asList(row.split("[|]")));
-            org.junit.Assert.assertEquals(3,e.getVariantCount());
+            org.junit.Assert.assertEquals(entries.size < 89 ? 3 : 1,e.getVariantCount());
+            assertFalse(e.getRadical().isEmpty());
+            assertFalse(e.getHint().isEmpty());
+            if(e.getExpanded()) assertTrue(e.word(0,false).getText().contains(e.getGlyph()));
             entries.add(e);
         }
-        org.junit.Assert.assertEquals(89,entries.size());
+        org.junit.Assert.assertEquals(2136,entries.size());
         Catalog catalog = new Catalog(entries);
-        assertEquals(16, catalog.getGroups().size());
+        assertEquals(359, catalog.getGroups().size());
+        int sum = 0;
+        StudyState state = new StudyState(catalog, new Progress(), 0);
+        for (int i=0;i<catalog.getGroups().size();i++) {
+            java.util.List<Entry> group = catalog.getGroups().get(i);
+            assertTrue(group.size() >= 3 && group.size() <= 6);
+            sum += group.size();
+            for (Entry e: group) assertEquals(group.get(0).getLevel(), e.getLevel());
+            assertEquals(group.size()+3, QuizKt.newCourse(state,i,kotlin.random.Random.Default).size());
+        }
+        assertEquals(2136, sum);
+        for (int i=1;i<=5;i++) {
+            String level = "N" + i;
+            java.util.List<Item> mock = state.levelTest(level,false,kotlin.random.Random.Default);
+            assertEquals(20,mock.size());
+            for (Item q: mock) assertEquals(level,q.getE().getLevel());
+            assertTrue(state.levelTest(level,true,kotlin.random.Random.Default).isEmpty());
+        }
         for (char glyph : "日一国人年大十二本中長出三時行見月分後前生五間上東四今金九入学高円子外八六下来気小七山話女北午百書先名川千水半男西電校語土木聞食車何南万毎白天母火右読友左休父雨".toCharArray()) {
             assertTrue(catalog.getBank().containsKey(glyph + "0"));
         }
-        for (Entry e: entries) for (Kind kind: Kind.values()) {
+        for (Entry e: entries) for (Kind kind: e.getKinds()) {
           for(int v = 0; v < ((kind == Kind.Meaning || kind == Kind.Glyph) ? 1 : e.getVariantCount()); v++) {
             Item q = new Item(e,kind,v);
             assertEquals(q, catalog.resolve(q.getToken()));
@@ -53,7 +73,7 @@ class QuizDataChecks extends org.junit.Assert {
             }
             assertFalse(q.getPrompt().isEmpty());
             assertFalse(q.getAnswer().isEmpty());
-            for(int seed=0;seed<12;seed++) {
+            for(int seed=0;seed<(e.getExpanded() ? 2 : 12);seed++) {
                 java.util.List<String> choices = new java.util.ArrayList<>(q.choices(entries,seed));
                 if (kind == Kind.Recall) {
                     assertTrue(choices.isEmpty());
