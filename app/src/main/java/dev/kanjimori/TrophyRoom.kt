@@ -72,7 +72,9 @@ private val night = Color(0xFF211758)
             }
             Cup(96)
         }
-        if (next != null) Meter(days.streak.toFloat() / next)
+        if (next != null) Box(fill.height(6.dp).clip(round(6)).background(White.copy(alpha = 0.22f))) {
+            Box(Modifier.fillMaxWidth(days.streak.toFloat() / next).height(6.dp).background(lemon, round(6)))
+        }
         Line {
             Label(hint, 13, Sky, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(6.dp))
@@ -113,7 +115,7 @@ private val night = Color(0xFF211758)
     }
 }
 
-private fun Bitmap.writePng(stream: OutputStream) = stream.use {
+internal fun Bitmap.writePng(stream: OutputStream) = stream.use {
     check(compress(Bitmap.CompressFormat.PNG, 100, it))
 }
 
@@ -126,7 +128,7 @@ private fun Bitmap.writePng(stream: OutputStream) = stream.use {
         value = null
         value = withContext(Dispatchers.Default) { awardCard(context, stats, record) }
     }
-    var busy by rememberSaveable { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     fun notify(id: Int) = Toast.makeText(context, id, Toast.LENGTH_SHORT).show()
     fun export(uri: Uri?, bitmap: Bitmap) {
         busy = true
