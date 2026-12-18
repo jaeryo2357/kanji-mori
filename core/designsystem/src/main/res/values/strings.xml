@@ -73,4 +73,18 @@
 <string name="due_later">%1$d일 뒤</string>
 <string name="unseen">미학습</string>
 <string name="practice_one">이 글자 읽기 직접 입력</string>
+<string name="adaptive_info">모든 글자를 한 번씩 풀고, 약한 유형을 더 연습해요.</string>
+<string name="endless">무한 퀴즈</string>
+<string name="start_endless">무한 퀴즈 시작</string>
+<string name="endless_info">공부한 %1$d자에서 출제해요. 틀리면 세 문제 뒤에 다시 나와요.</string>
+<string name="endless_empty">학습 카드를 보거나 한 문제를 풀면 시작할 수 있어요.</string>
+<string name="endless_count">%1$d번째</string>
+<string name="stop_run">종료하고 결과 보기</string>
+<string name="streak">%1$d연속 정답</string>
+<string name="record">최고 기록 %1$d연속</string>
+<string name="run_summary">무한 퀴즈 결과</string>
+<string name="run_best">이번 최고 %1$d연속</string>
+<string name="pending_retry">다시 연습할 문제 %1$d개</string>
+<string name="item_score">%1$d / %2$d 정답</string>
+<string name="more_words">함께 읽어 보기</string>
 </resources>
