@@ -24,7 +24,7 @@ import dev.kanjimori.designsystem.R
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Label(s(R.string.lesson_no,index+1),13,Sky,true)
                 Label(title,23,White,true)
-                Label(s(R.string.summary,group.size,course(group,0).size),13,Sky)
+                Label(s(R.string.summary,group.size,group.size + 3),13,Sky)
             }
             Box(Modifier.width(94.dp).height(98.dp),contentAlignment=Alignment.Center) {
                 listOf(-15f,10f).forEachIndexed { i,angle ->

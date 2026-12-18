@@ -27,6 +27,7 @@ import dev.kanjimori.designsystem.R
 
 @Composable fun Quiz(st:StudyState, tiles:(String)->Unit, queue:List<Item>, pos:Int, answers:List<String>,
     speak:(String)->Unit, submit:(String)->Unit, next:()->Unit) {
+    val run = st.session.marathon
     val q=queue[pos]
     val picked=answers.getOrNull(pos)
     val ok=picked==q.answer
@@ -45,7 +46,7 @@ import dev.kanjimori.designsystem.R
     }
     Line {
         Badge(stringArrayResource(R.array.types)[q.kind.ordinal])
-        Label(s(R.string.right,score),14,Green,true)
+        Label(if (run == null) s(R.string.right,score) else s(R.string.streak,run.streak),14,Green,true)
     }
     Label(stringArrayResource(R.array.prompts)[q.kind.ordinal],21,bold=true,modifier=fill)
     Column(fill.heightIn(min=132.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=center) {
@@ -55,7 +56,7 @@ import dev.kanjimori.designsystem.R
             else -> if(q.prompt.length==1) 88 else if(q.prompt.length>3) 44 else 58
         }
         Label(q.prompt,size,bold=q.kind==Kind.Glyph,jp=q.kind!=Kind.Glyph)
-        if(q.kind==Kind.Sentence) Label(q.e.f[13],16,Gray)
+        if(q.kind==Kind.Sentence) Label(q.translation,16,Gray)
     }
     if (q.kind == Kind.Recall) {
         if (picked == null) {
@@ -156,7 +157,7 @@ import dev.kanjimori.designsystem.R
             }
             Label(q.explain(picked.orEmpty(),st.entries))
             if(!ok) Label(s(R.string.saved),13,Gray)
-            Action(s(if(pos==queue.lastIndex) R.string.results else R.string.next),color,onClick=next)
+            Action(s(if(run == null && pos==queue.lastIndex) R.string.results else R.string.next),color,onClick=next)
         }
     }
 }
@@ -164,6 +165,22 @@ import dev.kanjimori.designsystem.R
 
 @Composable
 fun ColumnScope.Results(st: StudyState, start: (List<Item>) -> Unit, home: () -> Unit) {
+    val run = st.session.marathon
+    if (run != null) {
+        Label(s(R.string.run_summary), 24, bold = true)
+        Panel(Sky) {
+            Label(s(R.string.score, run.total, run.hits), 20, bold = true)
+            Label(s(R.string.run_best, run.best), 17, Blue)
+            Label(s(R.string.record, st.progress.bestStreak), 15, Gray)
+        }
+        val pending = run.retries.keys.map(st.catalog::resolve)
+        if (pending.isNotEmpty()) {
+            Action(s(R.string.pending_retry, pending.size)) { start(pending) }
+            pending.forEach { q -> Label(q.prompt + "   →   " + q.answer, modifier = fill) }
+        }
+        Action(s(R.string.home), Sky, Blue, onClick = home)
+        return
+    }
     val queue = st.queue
     val answers = st.answers
     if (queue.isEmpty() || queue.size != answers.size) return
@@ -185,6 +202,6 @@ fun ColumnScope.Results(st: StudyState, start: (List<Item>) -> Unit, home: () ->
             Label(q.explain(selected,st.entries),14,Gray,modifier=fill)
             HorizontalDivider()
         }
-    } else Action(s(R.string.again)){start(queue.shuffled())}
+    } else Action(s(R.string.again)){start(st.replay(queue))}
     Action(s(R.string.home),Sky,Blue){home()}
 }

@@ -105,9 +105,9 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
             delay(10000)
         }
     }
-    LaunchedEffect(tab,page,index,cursor,st.session.seed) { state.scrollTo(0) }
-    LaunchedEffect(page,cursor,answerCount) {
-        if(page=="quiz" && answerCount>cursor) {
+    LaunchedEffect(tab,page,index,cursor,st.session.seed,st.session.marathon?.ended) { state.scrollTo(0) }
+    LaunchedEffect(page,cursor,answerCount,st.session.marathon?.ended) {
+        if(page=="quiz" && answerCount>cursor && st.session.marathon?.ended != true) {
             delay(320)
             state.animateScrollTo(state.maxValue)
         }
@@ -120,15 +120,15 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
         }
     }
     fun open(i:Int) { unit=i; index=0; page="lesson" }
-    fun start(items:List<Item>,i:Int=-1) {
+    fun start(items:List<Item>,i:Int=-1, endless: Boolean = false) {
         if(items.isEmpty()) return
         if (starting != null) return
-        val event = Intent.Begin(items, i)
+        val event = Intent.Begin(items, i, endless = endless)
         starting = event
         send(event)
     }
     fun ask(action:()->Unit) { if(st.incomplete) pending=action else action() }
-    fun startCourse(i:Int) { start(course(st.groups[i],st.rounds(i)),i) }
+    fun startCourse(i:Int) { start(st.newCourse(i),i) }
     fun detail(e:Entry) { index=st.entries.indexOf(e); page="detail" }
     BackHandler(top && tab!=0) { back() }
     if(pending!=null) AlertDialog(onDismissRequest={pending=null},
@@ -136,7 +136,7 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
         confirmButton={TextButton({pending?.invoke();pending=null}){Text(s(R.string.new_quiz))}},
         dismissButton={TextButton({pending=null}){Text(s(R.string.cancel))}})
 
-    fun resume() { cursor = st.answers.size; page = "quiz" }
+    fun resume() { cursor = if (st.session.marathon != null) 0 else st.answers.size; page = "quiz" }
     fun mistakes() = ask { start(st.misses.shuffled()) }
     Scaffold(containerColor=if(top) Fog else White,contentWindowInsets=WindowInsets.safeDrawing,
         bottomBar={
@@ -162,9 +162,10 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
                         if (route == "quiz" && queue.isEmpty()) return@NavEntry
                         // A shorter retry can be committed before the navigation effect runs.
                         // Bind rendering and callbacks to one session and its answered prefix.
-                        val pos = cursor.coerceIn(0, minOf(answers.size, queue.size))
-                        val finished = route == "quiz" && pos == queue.size
-                        if (page == route) key(snapshot.tab, pos, index, snapshot.session.seed) {
+                        val run = snapshot.session.marathon
+                        val pos = if (run != null) 0 else cursor.coerceIn(0, minOf(answers.size, queue.size))
+                        val finished = route == "quiz" && (run?.ended ?: (pos == queue.size))
+                        if (page == route) key(snapshot.tab, pos, index, snapshot.session.seed, finished) {
                             Column(Modifier.widthIn(max=600.dp).fillMaxWidth().verticalScroll(state)
                                 .padding(horizontal=20.dp,vertical=16.dp),
                                 horizontalAlignment=center,verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -172,10 +173,14 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
                                     IconButton({back()}) { Icon(Icons.Default.ArrowBack,s(R.string.back)) }
                                     when(page) {
                                         "quiz" -> {
-                                            Box(Modifier.weight(1f).padding(horizontal=10.dp)) {
-                                                Meter(answers.size.toFloat()/queue.size)
+                                            if (run == null) {
+                                                Box(Modifier.weight(1f).padding(horizontal=10.dp)) {
+                                                    Meter(answers.size.toFloat()/queue.size)
+                                                }
+                                                Label((pos+1).toString()+" / "+queue.size,14,Gray,true)
+                                            } else {
+                                                Label(s(R.string.endless_count, run.total + 1 - answers.size), 16, Blue, true)
                                             }
-                                            Label((pos+1).toString()+" / "+queue.size,14,Gray,true)
                                         }
                                         "lesson" -> Label(titles[unit]+"   "+(index+1)+" / "+st.groups[unit].size,14,Gray,true)
                                         else -> Label(s(R.string.dictionary),16,bold=true)
@@ -187,7 +192,8 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
                                         0 -> HomeScreen(st, day, ::resume, ::open,
                                             { ask { start(st.due(day)) } },
                                             { ask { startCourse(st.active) } }, ::select, ::detail)
-                                        1 -> StudyScreen(st, ::resume, ::mistakes, { items -> ask { start(items) } }) { ask { open(it) } }
+                                        1 -> StudyScreen(st, ::resume, ::mistakes,
+                                            { ask { start(listOf(st.endlessQuestion()), endless = true) } }, { items -> ask { start(items) } }) { ask { open(it) } }
                                         2 -> DictionaryScreen(st, ::detail)
                                         3 -> StatisticsScreen(st, day, ::mistakes)
                                         else -> Unit
@@ -207,19 +213,32 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
                                         val entry = st.entries[index]
                                         Lesson(entry, speak)
                                         Mastery(st, entry, day) {
-                                            ask { start(listOf(Item(entry, Kind.Recall))) }
+                                            ask { start(st.replay(listOf(Item(entry, Kind.Recall)))) }
                                         }
                                     }
                                     "quiz" -> if (finished) {
-                                        Results(snapshot, { start(it) }) { page = "tabs"; select(0) }
+                                        Results(snapshot, { items ->
+                                            val group = snapshot.session.group
+                                            if (group in snapshot.groups.indices &&
+                                                queue.zip(answers).all { (q, answer) -> q.answer == answer }) {
+                                                startCourse(group)
+                                            } else start(items)
+                                        }) { page = "tabs"; select(0) }
                                     } else {
                                         val question = queue[pos]
                                         val seed = snapshot.session.seed
                                         fun isCurrent() = page == "quiz" && st.session.seed == seed && cursor == pos
+                                        if (run != null) {
+                                            TextButton({ if (isCurrent()) send(Intent.Finish(seed)) }) {
+                                                Text(s(R.string.stop_run))
+                                            }
+                                        }
                                         Quiz(snapshot, { if (isCurrent()) send(Intent.Tiles(it, pos)) },
                                             queue, pos, answers, speak,
                                             { if (isCurrent()) send(Intent.Submit(question, it, pos)) }) {
-                                            if (isCurrent() && pos in answers.indices) cursor = pos + 1
+                                            if (isCurrent() && pos in answers.indices) {
+                                                if (run == null) cursor = pos + 1 else send(Intent.More(seed))
+                                            }
                                         }
                                     }
                                     else -> Unit

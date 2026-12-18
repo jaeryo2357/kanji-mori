@@ -38,7 +38,7 @@ fun ColumnScope.StatisticsScreen(st: StudyState, day: Long, review: () -> Unit) 
             Panel {
                 Label(types[q.kind.ordinal],13,Blue,true)
                 Label(q.prompt+"   →   "+q.answer,18,bold=true)
-                if(q.kind==Kind.Sentence) Label(q.e.f[13],14,Gray)
+                if(q.kind==Kind.Sentence) Label(q.translation,14,Gray)
             }
         }
     }

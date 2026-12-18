@@ -43,10 +43,22 @@ import dev.kanjimori.designsystem.R
         }
         HorizontalDivider(color=Fog)
     }
+    Label(s(R.string.more_words), 16, bold = true, modifier = fill)
+    for (variant in 1 until e.variantCount) {
+        for (on in listOf(true, false)) {
+            val word = e.word(variant, on)
+            Row(fill, verticalAlignment = Alignment.CenterVertically) {
+                Label(word.label, 15, modifier = Modifier.weight(1f))
+                IconButton({ speak(word.reading) }) {
+                    Icon(Icons.Default.PlayArrow, s(R.string.listen), tint = Blue)
+                }
+            }
+        }
+    }
 }
 
 @Composable
-fun ColumnScope.StudyScreen(st: StudyState, resume: () -> Unit, review: () -> Unit, practice: (List<Item>) -> Unit, open: (Int) -> Unit) {
+fun ColumnScope.StudyScreen(st: StudyState, resume: () -> Unit, review: () -> Unit, endless: () -> Unit, practice: (List<Item>) -> Unit, open: (Int) -> Unit) {
     val titles = stringArrayResource(R.array.courses)
     val incomplete = st.incomplete
     val misses = st.misses
@@ -54,6 +66,16 @@ fun ColumnScope.StudyScreen(st: StudyState, resume: () -> Unit, review: () -> Un
     Label(s(R.string.learn_desc),14,Gray,modifier=fill)
     if(incomplete) Action(s(R.string.resume)){resume()}
     if(misses.isNotEmpty()) Action(s(R.string.wrong_review,misses.size),Sky,Blue){review()}
+    Panel {
+        Line {
+            Label(s(R.string.endless), 19, bold = true)
+            Label(s(R.string.record, st.progress.bestStreak), 13, Blue)
+        }
+        val count = st.studied.size
+        Label(if (count == 0) s(R.string.endless_empty) else s(R.string.endless_info, count), 14, Gray)
+        if (count > 0) Action(s(R.string.start_endless), onClick = endless)
+    }
+    Label(s(R.string.adaptive_info), 14, Gray, modifier = fill)
     Action(s(R.string.recall_practice, titles[st.active])) { practice(st.recallPractice()) }
     Action(s(R.string.contrast_practice), Sky, Blue) { practice(st.contrastPractice()) }
     st.groups.forEachIndexed { i,items ->
@@ -78,7 +100,12 @@ fun ColumnScope.Mastery(st: StudyState, entry: Entry, day: Long, practice: () ->
         Kind.entries.forEach { kind ->
             val record = st.progress.reviews[Item(entry, kind).id]
             Line {
-                Label(types[kind.code])
+                Column(Modifier.weight(1f)) {
+                    Label(types[kind.code])
+                    st.progress.scores[Item(entry, kind).id]?.let {
+                        Label(s(R.string.item_score, it.correct, it.total), 13, Gray)
+                    }
+                }
                 val status = when {
                     record == null -> s(R.string.unseen)
                     record.due <= day -> s(R.string.due_today)

@@ -33,29 +33,38 @@ class QuizUiTest {
     @Test fun recreationResultsAndRetry() {
         find("학습 건너뛰고 퀴즈 풀기").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         find("1 / 8").assertExists()
-        find("쉴 휴").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
-        find("정답이에요!").assertExists()
         compose.activityRule.scenario.recreate()
-        find("정답이에요!").assertExists()
-        find("다음 문제").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
-        find("2 / 8").assertExists()
+        find("1 / 8").assertExists()
         compose.onNodeWithContentDescription("닫기").performSemanticsAction(SemanticsActions.OnClick)
         find("학습").performSemanticsAction(SemanticsActions.OnClick)
         find("사람과 나무 · 읽기 직접 입력").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         find("새 퀴즈 시작").performSemanticsAction(SemanticsActions.OnClick)
-        find("1 / 5").assertExists()
-        answer("やすむ")
-        listOf("からだ", "き", "はやし", "もり").forEachIndexed { index, reading ->
-            tap("다음 문제")
-            find("${index + 2} / 5").assertExists()
-            if (index == 1) answer("みず", correct = false) else answer(reading)
+        val words = compose.activity.resources.openRawResource(R.raw.lessons).bufferedReader().useLines { lines ->
+            lines.take(5).flatMap { row ->
+                val e = Entry(row.split('|'))
+                (0 until e.variantCount).map { e.word(it, false) }
+            }.toList()
+        }
+        var missed = words.first()
+        repeat(5) { index ->
+            if (index > 0) tap("다음 문제")
+            find("${index + 1} / 5").assertExists()
+            val word = words.single { compose.onAllNodesWithText(it.text).fetchSemanticsNodes().isNotEmpty() }
+            if (index == 2) {
+                missed = word
+                answer("みず", correct = false)
+            } else answer(word.reading)
+            if (index == 0) {
+                compose.activityRule.scenario.recreate()
+                find("정답이에요!").assertExists()
+            }
         }
         tap("결과 확인하기")
         find("총 5문제 중 4문제 정답").assertExists()
         tap("틀린 문제 1개 다시 풀기")
         find("1 / 1").assertExists()
-        find("木").assertExists()
-        answer("き")
+        find(missed.text).assertExists()
+        answer(missed.reading)
         tap("결과 확인하기")
         find("모두 맞혔어요!").assertExists()
         compose.activityRule.scenario.recreate()
@@ -63,5 +72,12 @@ class QuizUiTest {
         tap("한 번 더 도전하기")
         find("1 / 1").assertExists()
         find("채점하기").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("닫기").performSemanticsAction(SemanticsActions.OnClick)
+        tap("무한 퀴즈 시작")
+        find("새 퀴즈 시작").performSemanticsAction(SemanticsActions.OnClick)
+        find("1번째").assertExists()
+        tap("종료하고 결과 보기")
+        find("무한 퀴즈 결과").assertExists()
+        find("총 0문제 중 0문제 정답").assertExists()
     }
 }

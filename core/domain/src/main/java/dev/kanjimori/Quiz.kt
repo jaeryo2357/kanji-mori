@@ -5,31 +5,38 @@ import kotlin.math.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-data class Item(val e: Entry, val kind: Kind) {
+data class Item @JvmOverloads constructor(val e: Entry, val kind: Kind, val variant: Int = 0) {
+    // Keep the review identity stable. A saved quiz additionally identifies its exact example.
     val id get() = e.glyph + kind.code
-    val prompt get() = when(kind) {
+    val token get() = if (variant == 0) id else "$id:$variant"
+    // Both added clozes use the first extra pair, first its on word then its other word.
+    val word get() = if (kind == Kind.Sentence && variant > 0) e.word(1, variant == 1)
+        else e.word(variant, kind == Kind.On)
+    val translation get() = e.sentence(variant, true)
+    val prompt get() = when (kind) {
         Kind.Meaning -> e.glyph
         Kind.Glyph -> e.meaning
-        Kind.On -> e.f[4]
-        Kind.Kun, Kind.Tiles, Kind.Recall -> e.f[8]
-        Kind.Sentence -> e.f[12]
+        Kind.Sentence -> e.sentence(variant)
+        else -> word.text
     }
-    val answer get() = when(kind) {
+    val answer get() = when (kind) {
         Kind.Meaning -> e.meaning
         Kind.Glyph -> e.glyph
-        Kind.On -> e.f[5]
-        Kind.Kun, Kind.Tiles, Kind.Recall -> e.f[9]
-        Kind.Sentence -> e.f[14]
+        Kind.Sentence -> if (variant == 0) e.f[14] else word.text
+        else -> word.reading
     }
-    val sound get() = when(kind) {
-        Kind.Sentence -> e.f[18]
-        Kind.On -> e.f[5]
-        else -> e.f[9]
-    }
+    val sound get() = if (kind == Kind.Sentence && variant == 0) e.f[18] else word.reading
+
     fun choices(all: List<Entry>, seed: Int): List<String> {
         if (kind == Kind.Recall) return emptyList()
         val rng = Random(seed)
-        if (kind == Kind.Sentence) return e.f.subList(14,18).shuffled(rng)
+        if (kind == Kind.Sentence) {
+            val alternatives = all.filter { it.glyph != e.glyph }.map { it.word(0, false).text }.shuffled(rng)
+            val familiar = if (variant == 0) e.f.subList(15, 18) else
+                (0 until e.variantCount).map { e.word(it, variant == 1).text }
+            val wrong = (familiar.shuffled(rng).take(2) + alternatives).distinct().filterNot { it == answer }
+            return (wrong.take(3) + answer).shuffled(rng)
+        }
         if (kind == Kind.Tiles) {
             val fillers = "むしすやかもりおこいきなはらつたんゆ".filterNot { it in answer }
             return (answer.toList() + fillers.toList().shuffled(rng).take(8-answer.length))
@@ -37,17 +44,22 @@ data class Item(val e: Entry, val kind: Kind) {
         }
         val near = similarSets.firstOrNull { e.glyph in it }.orEmpty()
         val pool = all.shuffled(rng).sortedByDescending { it.glyph in near }
-        val others = if(kind==Kind.On && e.glyph=="休")
+        val others = if(kind==Kind.On && e.glyph=="休" && variant==0)
             listOf("きょうじつ","きゅうにち","きょじつ")
-        else pool.map { Item(it,kind).answer }.distinct().filterNot { it == answer }
+        else {
+            val candidates = pool.map { Item(it, kind, rng.nextInt(it.variantCount)).answer }
+                .distinct().filterNot { it == answer }
+            if (kind == Kind.On || kind == Kind.Kun)
+                candidates.sortedBy { abs(it.length - answer.length) }
+            else candidates
+        }
         return (others.take(3)+answer).shuffled(rng)
     }
     fun explain(selected: String, all: List<Entry>): String {
         val detail = when(kind) {
             Kind.Meaning,Kind.Glyph -> e.hint
-            Kind.On -> e.example(4)
-            Kind.Kun,Kind.Tiles,Kind.Recall -> e.example(8)
-            Kind.Sentence -> prompt.replace("（　）",answer)+"\n"+e.f[13]
+            Kind.On,Kind.Kun,Kind.Tiles,Kind.Recall -> word.label
+            Kind.Sentence -> prompt.replace("（　）",answer)+"\n"+translation
         }
         if (selected == answer || kind !in listOf(Kind.Meaning, Kind.Glyph)) return detail
         val other = all.find { Item(it,kind).answer == selected } ?: return detail
@@ -55,19 +67,53 @@ data class Item(val e: Entry, val kind: Kind) {
     }
 }
 
-fun course(group: List<Entry>, round: Int): List<Item> {
-    val out = mutableListOf<Item>()
-    val mix = listOf(Kind.Meaning,Kind.Glyph,Kind.On,Kind.Tiles,Kind.Kun)
-    for(i in group.indices) out += Item(group[i],mix[(i+round)%5])
-    out += Item(group[round%group.size], Kind.Sentence)
-    if (group.size >= 4) {
-        val first = group[0]
-        out.add(2, Item(first, if (out[0].kind == Kind.On) Kind.Kun else Kind.On))
-        out.add(4, Item(first, if (out[0].kind == Kind.Tiles) Kind.Glyph else Kind.Tiles))
-    }
-    return out.distinct()
+// Inverse smoothed accuracy gives unseen types a chance and prioritizes recent errors.
+private fun Progress.weight(q: Item): Double {
+    val score = scores[q.id] ?: Score()
+    val errorRate = (score.total - score.correct + 1.0) / (score.total + 2.0)
+    return 0.2 + 4 * errorRate * errorRate + if (reviews[q.id]?.missed == true) 2.0 else 0.0
 }
 
+private fun Progress.pick(pool: List<Item>, rng: Random): Item {
+    val q = pool.minBy { -ln(1.0 - rng.nextDouble()) / weight(it) }
+    if (q.kind == Kind.Meaning || q.kind == Kind.Glyph || q.e.variantCount == 1) return q
+    val indexes = (0 until q.e.variantCount).filterNot { it == variants[q.id] }
+    return q.copy(variant = indexes.random(rng))
+}
+
+private fun Entry.questions() = Kind.entries.map { Item(this, it) }
+
+fun StudyState.newCourse(group: Int, rng: Random = Random.Default): List<Item> {
+    val entries = groups[group]
+    val last = progress.previous[group].orEmpty()
+    val pool = entries.flatMap { it.questions() }
+    val chosen = mutableListOf<Item>()
+    fun add(options: List<Item>) {
+        val unused = options.filter { q -> chosen.none { it.id == q.id } }
+        val fresh = unused.filterNot { it.id in last }
+        chosen += progress.pick(fresh.ifEmpty { unused }, rng)
+    }
+    entries.shuffled(rng).forEach { add(it.questions()) }
+    repeat(minOf(3, entries.size)) {
+        val eligible = pool.filter { q -> chosen.count { it.e == q.e } < 2 }
+        val missing = eligible.filter { q -> chosen.none { it.kind == q.kind } }
+        add(if (it == 0 && missing.any { q -> q.id !in last }) missing else eligible)
+    }
+    val result = chosen.shuffled(rng).toMutableList()
+    for (i in 1 until result.size) {
+        if (result[i].e == result[i-1].e) {
+            val j = (i+1 until result.size).firstOrNull { result[it].e != result[i].e } ?: continue
+            java.util.Collections.swap(result, i, j)
+        }
+    }
+    return result
+}
+
+private fun Marathon.graded(q: Item, ok: Boolean): Marathon {
+    val chain = if (ok) streak + 1 else 0
+    return copy(total = total + 1, hits = hits + if (ok) 1 else 0, streak = chain,
+        best = maxOf(best, chain), retries = if (ok) retries - q.token else retries + (q.token to total + 4))
+}
 
 private val similarSets = listOf("休体木本", "林森木本", "上下中小", "日目白百", "人入八大",
     "左右友外", "土十千午", "天大本木", "間聞見目", "語読話書", "月円日明")
@@ -76,6 +122,10 @@ fun String.hiragana() = java.text.Normalizer.normalize(trim(), java.text.Normali
     .map { if (it in 'ァ'..'ヶ') it - 96 else it }.joinToString("")
 
 class Catalog(val entries: List<Entry>) {
+    fun resolve(token: String): Item {
+        val q = bank.getValue(token.substringBefore(':'))
+        return q.copy(variant = token.substringAfter(':', "0").toInt())
+    }
     val groups = entries.take(25).chunked(5) + entries.drop(25).chunked(6)
     val bank = entries.flatMap { e -> Kind.entries.map { Item(e, it) } }.associateBy { it.id }
     init {
@@ -93,11 +143,23 @@ data class StudyState(val catalog: Catalog, val progress: Progress, val tab: Int
     val entries get() = catalog.entries
     val groups get() = catalog.groups
     val session get() = progress.session
-    val queue = session.ids.map(catalog.bank::getValue)
+    val queue = session.ids.map(catalog::resolve)
     val answers get() = session.answers
-    val incomplete get() = answers.size < queue.size
-    val misses get() = catalog.bank.values.filter { progress.reviews[it.id]?.missed == true }
-    fun due(day: Long) = catalog.bank.values.filter { (progress.reviews[it.id]?.due ?: Long.MAX_VALUE) <= day }
+    val incomplete get() = session.marathon?.let { !it.ended } ?: (answers.size < queue.size)
+    val studied get() = entries.filter { it.glyph in progress.visits }
+
+    fun endlessQuestion(rng: Random = Random.Default, run: Marathon = Marathon()): Item {
+        val pending = run.retries.minByOrNull { it.value }
+        if (pending != null && pending.value <= run.total) return catalog.resolve(pending.key)
+        val blocked = run.retries.keys.map { it.substringBefore(':') }.toSet()
+        val available = studied.flatMap { it.questions() }.filterNot { it.id in blocked }
+        val previous = queue.lastOrNull()
+        val different = available.filter { it.e != previous?.e }
+        return progress.pick(different.ifEmpty { available.filter { it.id != previous?.id } }, rng)
+    }
+    private fun lastExample(q: Item) = q.copy(variant = progress.variants[q.id] ?: 0)
+    val misses get() = catalog.bank.values.filter { progress.reviews[it.id]?.missed == true }.map(::lastExample)
+    fun due(day: Long) = catalog.bank.values.filter { (progress.reviews[it.id]?.due ?: Long.MAX_VALUE) <= day }.map(::lastExample)
     fun viewed(e: Entry, day: Long) = progress.visits[e.glyph] == day
     fun rounds(i: Int) = progress.rounds[i] ?: 0
     fun mastered(e: Entry) = Kind.entries.count {
@@ -105,7 +167,9 @@ data class StudyState(val catalog: Catalog, val progress: Progress, val tab: Int
         review != null && !review.missed && review.level >= 2
     }
 
-    fun recallPractice(): List<Item> = groups[active].map { Item(it, Kind.Recall) }
+    fun recallPractice(rng: Random = Random.Default): List<Item> = groups[active].shuffled(rng).map {
+        progress.pick(listOf(Item(it, Kind.Recall)), rng)
+    }
 
     fun contrastPractice(): List<Item> {
         val candidates = similarSets.filter { set -> set.all { glyph -> "$glyph" + Kind.Glyph.code in catalog.bank } }
@@ -120,6 +184,10 @@ data class StudyState(val catalog: Catalog, val progress: Progress, val tab: Int
             }
         } ?: return emptyList()
         return set.map { catalog.bank.getValue("$it" + Kind.Glyph.code) }.shuffled()
+    }
+
+    fun replay(items: List<Item>): List<Item> = items.shuffled().map {
+        progress.pick(listOf(it.copy(variant = 0)), Random.Default)
     }
 
     val active get() = if (incomplete && session.group in groups.indices) session.group else groups.indices.minBy(::rounds)
@@ -157,7 +225,10 @@ fun Review.grade(day: Long, correct: Boolean): Review {
 }
 
 sealed interface Intent {
-    data class Begin(val items: List<Item>, val group: Int = -1, val seed: Int = Random.nextInt()) : Intent
+    data class Begin(val items: List<Item>, val group: Int = -1, val seed: Int = Random.nextInt(),
+        val endless: Boolean = false) : Intent
+    data class More(val seed: Int) : Intent
+    data class Finish(val seed: Int) : Intent
     data class Visit(val entry: Entry) : Intent
     data class Tiles(val value: String, val position: Int) : Intent
     data class Submit(val question: Item, val choice: String, val position: Int) : Intent
@@ -170,7 +241,24 @@ fun StudyState.reduce(event: Intent, day: Long): StudyState {
         is Intent.Tab -> copy(tab = event.index)
         is Intent.Begin -> {
             if (event.items.isEmpty()) return this
-            copy(progress = p.copy(session = Session(event.items.map { it.id }, group = event.group, seed = event.seed)))
+            val run = if (event.endless) Marathon() else null
+            val next = Session(event.items.map { it.token }, group = event.group, seed = event.seed, marathon = run)
+            val history = if (event.group in groups.indices)
+                p.previous + (event.group to event.items.map { it.id }) else p.previous
+            copy(progress = p.copy(session = next, previous = history,
+                variants = p.variants + event.items.associate { it.id to it.variant }))
+        }
+        is Intent.More -> {
+            val run = session.marathon ?: return this
+            if (session.seed != event.seed || run.ended || answers.isEmpty()) return this
+            val q = endlessQuestion(Random(event.seed), run)
+            copy(progress = p.copy(session = Session(listOf(q.token), seed = event.seed + 1, marathon = run),
+                variants = p.variants + (q.id to q.variant)))
+        }
+        is Intent.Finish -> {
+            val run = session.marathon ?: return this
+            if (session.seed != event.seed || run.ended) return this
+            copy(progress = p.copy(session = session.copy(marathon = run.copy(ended = true))))
         }
         is Intent.Visit -> copy(progress = p.copy(visits = p.visits + (event.entry.glyph to day)))
         is Intent.Tiles -> {
@@ -178,6 +266,7 @@ fun StudyState.reduce(event: Intent, day: Long): StudyState {
             copy(progress = p.copy(session = session.copy(tiles = event.value)))
         }
         is Intent.Submit -> {
+            if (session.marathon?.ended == true) return this
             val q = event.question
             if (event.position != answers.size || queue.getOrNull(event.position) != q) return this
             val choice = if (q.kind == Kind.Recall) event.choice.hiragana() else event.choice
@@ -187,8 +276,11 @@ fun StudyState.reduce(event: Intent, day: Long): StudyState {
             val type = q.kind.code
             val i = session.group
             val finished = event.position == queue.lastIndex && i in groups.indices
+            val run = session.marathon?.graded(q, ok)
             copy(progress = p.copy(
-                session = session.copy(answers = answers + choice, tiles = ""),
+                session = session.copy(answers = answers + choice, tiles = "", marathon = run),
+                scores = p.scores + (q.id to (p.scores[q.id] ?: Score()).add(ok)),
+                bestStreak = maxOf(p.bestStreak, run?.best ?: 0),
                 reviews = p.reviews + (q.id to review),
                 visits = p.visits + (q.e.glyph to day),
                 daily = p.daily + (day to (p.daily[day] ?: Score()).add(ok)),
