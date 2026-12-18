@@ -6,6 +6,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
+import kotlin.random.Random
 
 class StudyStoreTest {
     private val entry = Entry(listOf("休", "쉴 휴") + List(17) { "" })
@@ -73,5 +74,58 @@ class StudyStoreTest {
         val second = first.reduce(begin, 14).reduce(submit, 14)
         assertEquals(1, second.mastered(e))
         assertEquals(0, second.reduce(begin, 15).reduce(Intent.Submit(q, "やすみ", 0), 15).mastered(e))
+    }
+
+    private val sample = "休体木林森".map { glyph ->
+        Entry(listOf(glyph.toString(), "뜻$glyph", "힌트", "キュウ", "休日", "きゅうじつ", "휴일",
+            "やすむ", "休む", "やすむ", "쉬다", "亻", "（　）", "번역", "休む", "行く", "書く", "来る", "やすむ"))
+    }
+
+    @Test fun coursesCoverEveryGlyphAndAvoidPreviousItems() {
+        var state = StudyState(Catalog(sample), Progress())
+        val rng = Random(11)
+        repeat(100) {
+            val quiz = state.newCourse(0, rng)
+            assertEquals(8, quiz.map { it.id }.distinct().size)
+            assertEquals(sample.toSet(), quiz.map { it.e }.toSet())
+            assertTrue(quiz.none { it.id in state.progress.previous[0].orEmpty() })
+            state = state.reduce(Intent.Begin(quiz, 0), 10)
+        }
+    }
+
+    @Test fun lowAccuracyIncreasesSelectionFrequency() {
+        val id = Item(sample.first(), Kind.On).id
+        fun count(score: Score): Int {
+            val state = StudyState(Catalog(sample), Progress(scores = mapOf(id to score)))
+            val rng = Random(72)
+            return (1..300).count { state.newCourse(0, rng).any { it.id == id } }
+        }
+        assertTrue(count(Score(10, 1)) > count(Score(10, 9)) * 2)
+    }
+
+    @Test fun endlessRetriesAfterThreeInterveningQuestionsAndSurvivesRestore() {
+        val first = Item(sample.first(), Kind.Glyph)
+        var state = StudyState(Catalog(sample), Progress(visits = mapOf("休" to 1L)))
+            .reduce(Intent.Begin(listOf(first), seed = 42, endless = true), 1)
+        fun submit(value: String) {
+            val q = state.queue.single()
+            state = state.reduce(Intent.Submit(q, value, 0), 1)
+        }
+        submit("木")
+        repeat(3) {
+            state = state.reduce(Intent.More(state.session.seed), 1)
+            assertEquals("休", state.queue.single().e.glyph)
+            assertNotEquals(first, state.queue.single())
+            submit(state.queue.single().answer)
+        }
+        val restored = Json.decodeFromString<Progress>(Json.encodeToString(state.progress))
+        state = StudyState(state.catalog, restored).reduce(Intent.More(state.session.seed), 2)
+        assertEquals(first, state.queue.single())
+        submit(first.answer)
+        val stopped = state.reduce(Intent.Finish(state.session.seed), 2)
+        assertFalse(stopped.incomplete)
+        assertEquals(4, stopped.progress.bestStreak)
+        assertEquals(Marathon(5, 4, 4, 4, ended = true), stopped.session.marathon)
+        assertEquals(stopped, stopped.reduce(Intent.More(stopped.session.seed), 2))
     }
 }
