@@ -9,7 +9,9 @@ data class Item @JvmOverloads constructor(val e: Entry, val kind: Kind, val vari
     // Keep the review identity stable. A saved quiz additionally identifies its exact example.
     val id get() = e.glyph + kind.code
     val token get() = if (variant == 0) id else "$id:$variant"
-    val word get() = e.word(variant, kind == Kind.On || (kind == Kind.Sentence && variant == 1))
+    // Both added clozes use the first extra pair, first its on word then its other word.
+    val word get() = if (kind == Kind.Sentence && variant > 0) e.word(1, variant == 1)
+        else e.word(variant, kind == Kind.On)
     val translation get() = e.sentence(variant, true)
     val prompt get() = when (kind) {
         Kind.Meaning -> e.glyph
