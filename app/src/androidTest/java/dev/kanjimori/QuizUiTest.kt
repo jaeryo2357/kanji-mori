@@ -101,8 +101,23 @@ class QuizUiTest {
         find("총 0문제 중 0문제 정답").assertExists()
         tap("홈으로")
         find("학습 1일차").assertExists()
-        find("1일 연속 · 총 1일 공부").assertExists()
+        find("1일 연속").assertExists()
         find("오늘 완료").assertExists()
+        tap(context.getString(R.string.trophy_count, 1, 12))
+        find("나의 트로피").assertExists()
+        find("이미지 저장").assertExists()
+        compose.waitUntil(10000) { compose.onAllNodes(hasText("자랑하기") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        find("최고 1일 연속").assertExists()
+        val stats = cabinet(mapOf(day to Score(1, 1)), day)
+        val dir = java.io.File(context.cacheDir, "trophy-cards").apply { mkdirs() }
+        val png = java.io.File(dir, "preview.png")
+        try {
+            awardCard(context, stats, false).writePng(png.outputStream())
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".trophy", png)
+            val card = context.contentResolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it)!! }
+            check(card.width == 1080 && card.height == 1350)
+        } finally { png.delete() }
+        find("닫기").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5000) { manager.activeNotifications.isEmpty() }
         fire()
         check(manager.activeNotifications.isEmpty())
