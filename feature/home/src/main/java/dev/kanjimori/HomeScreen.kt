@@ -42,25 +42,13 @@ import dev.kanjimori.designsystem.R
 @Composable
 fun ColumnScope.HomeScreen(st: StudyState, day: Long, resume: () -> Unit,
     open: (Int) -> Unit, review: () -> Unit, skip: () -> Unit, tab: (Int) -> Unit,
-    detail: (Entry) -> Unit) {
+    detail: (Entry) -> Unit, header: @Composable () -> Unit) {
     val titles = stringArrayResource(R.array.courses)
     val active = st.active
     val group = st.groups[active]
     val incomplete = st.incomplete
     val due = st.due(day)
-    Line {
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap) {
-            Box(Modifier.size(36.dp).background(Blue,round(11)),contentAlignment=Alignment.Center) {
-                Label("字",23,White,true,jp=true)
-            }
-            Label(s(R.string.brand),21,bold=true)
-        }
-        Badge(s(R.string.basic))
-    }
-    Column(fill.padding(vertical=6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        Label(s(R.string.greeting,group.size),26,bold=true)
-        Label(s(R.string.intro),14,Gray)
-    }
+    header()
     Hero(group,titles[active],active,incomplete) {
         if(incomplete) {resume()} else open(active)
     }

@@ -81,6 +81,11 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
     // The position immediately after the last question represents a completed result.
     var cursor by rememberSaveable { mutableIntStateOf(0) }
     var day by remember { mutableLongStateOf(LocalDate.now().toEpochDay()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val reminder = remember(context) { DailyReminder(context) }
+    val studiedToday = (st.progress.daily[day]?.total ?: 0) > 0
+    LaunchedEffect(day, studiedToday) { reminder.updateStudy(day, studiedToday) }
+    LaunchedEffect(reminder) { if (reminder.enabled) reminder.schedule() }
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     val answerCount = st.answers.size
@@ -191,7 +196,7 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
                                     "tabs" -> when(st.tab) {
                                         0 -> HomeScreen(st, day, ::resume, ::open,
                                             { ask { start(st.due(day)) } },
-                                            { ask { startCourse(st.active) } }, ::select, ::detail)
+                                            { ask { startCourse(st.active) } }, ::select, ::detail) { DailyHeader(st.progress.daily, day) }
                                         1 -> StudyScreen(st, ::resume, ::mistakes,
                                             { ask { start(listOf(st.endlessQuestion()), endless = true) } }, { items -> ask { start(items) } }) { ask { open(it) } }
                                         2 -> DictionaryScreen(st, ::detail)
