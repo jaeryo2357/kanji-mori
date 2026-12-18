@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,7 +21,8 @@ import dev.kanjimori.designsystem.R
 @Composable fun Lesson(e:Entry,speak:(String)->Unit) {
     Label(e.glyph,96,jp=true)
     Label(e.meaning,23,bold=true)
-    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap) {
+    Badge(if (e.expanded) s(R.string.stroke_count,e.radical,e.f[10]) else s(R.string.radical,e.radical))
+    if (!e.expanded) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap) {
         e.parts.split(" + ").forEachIndexed { i,part ->
             if(i>0) Label("+",22,Gray)
             Label(part,if(part.length==1) 32 else 16,Ink,false,
@@ -30,6 +32,25 @@ import dev.kanjimori.designsystem.R
     Panel(Sky) {
         Label(s(R.string.mnemonic),14,Blue,true)
         Label(e.hint,16)
+    }
+    if (e.expanded) {
+        Panel {
+            Label(s(R.string.on_read),14,Blue,true)
+            Label(if (e.f[3] == "—") "—" else e.readings[0],17)
+            Label(s(R.string.kun_read),14,Blue,true)
+            Label(e.f[7],17)
+            HorizontalDivider(color=Fog)
+            Label(s(R.string.examples),14,Blue,true)
+            Line {
+                Label(e.word(0,false).label,17,bold=true,modifier=Modifier.weight(1f))
+                IconButton({speak(e.f[5])}) { Icon(Icons.Default.PlayArrow,s(R.string.listen),tint=Blue) }
+            }
+            if (e.f[2].isNotBlank()) {
+                Label(s(R.string.more_readings),14,Blue,true)
+                Label(e.f[2],15)
+            }
+        }
+        return
     }
     repeat(2) { i ->
         val idx=4+4*i
@@ -63,7 +84,33 @@ fun ColumnScope.StudyScreen(st: StudyState, resume: () -> Unit, review: () -> Un
     val incomplete = st.incomplete
     val misses = st.misses
     Label(s(R.string.learn),26,bold=true,modifier=fill)
-    Label(s(R.string.learn_desc),14,Gray,modifier=fill)
+    Label(s(R.string.scope),14,Gray,modifier=fill)
+    var level by rememberSaveable { mutableStateOf(st.groups[st.active].first().level) }
+    var limit by rememberSaveable { mutableIntStateOf(15) }
+    Row(fill.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        listOf("N5","N4","N3","N2","N1").forEach { name ->
+            FilterChip(level==name,{level=name;limit=15},{Text(name)})
+        }
+    }
+    val selected = remember(level, st.catalog) { st.groups.indices.filter { st.groups[it].first().level == level } }
+    val target = selected.minBy(st::rounds)
+    val glyphs = remember(level,st.catalog) { st.entries.filter { it.level == level } }
+    val solved = remember(level,st.progress.scores,st.progress.reviews) {
+        glyphs.count { e -> e.kinds.any {
+            val id = Item(e,it).id
+            (st.progress.scores[id]?.correct ?: 0) > 0 || (st.progress.reviews[id]?.level ?: 0) > 0
+        } }
+    }
+    val mix = st.studied.count { it.level >= level }.coerceAtMost(20)
+    Panel(Sky) {
+        Label(s(R.string.level_progress,level,solved,glyphs.size),16,bold=true)
+        Meter(solved.toFloat()/glyphs.size)
+        Label(if (solved == glyphs.size) s(R.string.badge_ready,level)
+            else s(R.string.badge_left,level,glyphs.size-solved),14,Blue,true)
+        Action(s(R.string.mock,level)){practice(st.levelTest(level,false))}
+        if(mix>0) Action(s(R.string.mix,level,mix),White,Blue){practice(st.levelTest(level,true))}
+        else Label(s(R.string.mix_empty),14,Gray)
+    }
     if(incomplete) Action(s(R.string.resume)){resume()}
     if(misses.isNotEmpty()) Action(s(R.string.wrong_review,misses.size),Sky,Blue){review()}
     Panel {
@@ -76,12 +123,14 @@ fun ColumnScope.StudyScreen(st: StudyState, resume: () -> Unit, review: () -> Un
         if (count > 0) Action(s(R.string.start_endless), onClick = endless)
     }
     Label(s(R.string.adaptive_info), 14, Gray, modifier = fill)
-    Action(s(R.string.recall_practice, titles[st.active])) { practice(st.recallPractice()) }
+    Action(s(R.string.recall_practice, titles[target])) { practice(st.recallPractice(group=target)) }
     Action(s(R.string.contrast_practice), Sky, Blue) { practice(st.contrastPractice()) }
-    st.groups.forEachIndexed { i,items ->
+    Label(s(R.string.learn_desc),14,Gray,modifier=fill)
+    selected.take(limit).forEachIndexed { number,i ->
+        val items=st.groups[i]
         Row(fill.clip(round(20)).background(White).clickable {open(i)}.padding(18.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap) {
-            Badge((i+1).toString().padStart(2,'0'))
+            Badge((number+1).toString().padStart(2,'0'))
             Column(Modifier.weight(1f)) {
                 Label(titles[i],17,bold=true)
                 Label(items.joinToString("  "){it.glyph},15,Gray)
@@ -89,15 +138,19 @@ fun ColumnScope.StudyScreen(st: StudyState, resume: () -> Unit, review: () -> Un
             Label(s(R.string.rounds,st.rounds(i)),12,Gray)
         }
     }
+    if(limit<selected.size) Action(s(R.string.more),Sky,Blue){limit+=15}
+    var info by rememberSaveable { mutableStateOf(false) }
+    TextButton({info=!info}) { Text(s(if(info) R.string.hide else R.string.info)) }
+    if(info) Label(s(R.string.license),14,Gray,modifier=fill)
 }
 
 @Composable
 fun ColumnScope.Mastery(st: StudyState, entry: Entry, day: Long, practice: () -> Unit) {
     val types = stringArrayResource(R.array.types)
     Panel(Sky) {
-        Label(s(R.string.mastery, st.mastered(entry), Kind.entries.size), 18, Blue, true)
+        Label(s(R.string.mastery, st.mastered(entry), entry.kinds.size), 18, Blue, true)
         Label(s(R.string.mastery_rule), 14, Gray)
-        Kind.entries.forEach { kind ->
+        entry.kinds.forEach { kind ->
             val record = st.progress.reviews[Item(entry, kind).id]
             Line {
                 Column(Modifier.weight(1f)) {
