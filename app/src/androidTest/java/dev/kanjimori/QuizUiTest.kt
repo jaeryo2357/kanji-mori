@@ -108,6 +108,15 @@ class QuizUiTest {
         find("이미지 저장").assertExists()
         compose.waitUntil(10000) { compose.onAllNodes(hasText("자랑하기") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         find("최고 1일 연속").assertExists()
+        val stats = cabinet(mapOf(day to Score(1, 1)), day)
+        val dir = java.io.File(context.cacheDir, "trophy-cards").apply { mkdirs() }
+        val png = java.io.File(dir, "preview.png")
+        try {
+            awardCard(context, stats, false).writePng(png.outputStream())
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".trophy", png)
+            val card = context.contentResolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it)!! }
+            check(card.width == 1080 && card.height == 1350)
+        } finally { png.delete() }
         find("닫기").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5000) { manager.activeNotifications.isEmpty() }
         fire()
