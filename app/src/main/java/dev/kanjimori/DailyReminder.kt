@@ -166,18 +166,7 @@ internal fun DailyHeader(daily: Map<Long, Score>, day: Long) {
             Text(if (enabled && granted) s(R.string.reminder_on, format(minutes)) else s(R.string.reminder_off))
         }
     }
-    Column(fill, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Label(if (days.total == 0) s(R.string.day_start) else s(R.string.day_count, days.elapsed), 26, bold = true)
-        if (days.total == 0) Label(s(R.string.new_days), 14, Gray)
-        else {
-            Label(s(R.string.streak_days, days.streak, days.total), 16, Blue, true)
-            Label(s(when {
-                days.done -> R.string.today_done
-                days.streak > 0 -> R.string.today_todo
-                else -> R.string.today_again
-            }), 14, if (days.done) Green else Gray)
-        }
-    }
+    TrophyHeader(daily, day, days)
     if (show) AlertDialog(
         onDismissRequest = { show = false },
         title = { Text(s(R.string.reminder)) },
