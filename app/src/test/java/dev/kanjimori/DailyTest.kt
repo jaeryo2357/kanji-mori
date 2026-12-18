@@ -5,6 +5,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DailyTest {
+    @Test fun awardsSurviveAGapAndExcludeFutureScores() {
+        val history = mapOf(5L to Score(5, 4), 1L to Score(7, 6), 2L to Score(1, 0), 3L to Score(1, 0), 8L to Score(100, 100))
+        assertEquals(0, cabinet(history, 0).earned)
+        val reset = cabinet(history, 5)
+        assertEquals(1, reset.days.streak)
+        assertEquals(3, reset.best)
+        assertEquals(10L, reset.correct)
+        assertEquals(3, reset.earned)
+        assertEquals(7, reset.next)
+        assertEquals(3, cabinet(history, 7).earned)
+    }
     @Test fun onlyGradedDaysCountAndTodayIsStillOpen() {
         val dates = mapOf(0L to Score(), 1L to Score(3, 2), 4L to Score(1, 0), 5L to Score(2, 1))
         assertEquals(Days(0, 0, 0, false), studyDays(dates, 0))
