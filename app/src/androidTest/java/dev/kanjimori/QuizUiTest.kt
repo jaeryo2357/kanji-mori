@@ -74,7 +74,7 @@ class QuizUiTest {
         find("채점하기").assertIsNotEnabled()
         compose.onNodeWithContentDescription("닫기").performSemanticsAction(SemanticsActions.OnClick)
         tap("무한 퀴즈 시작")
-        tap("새 퀴즈 시작")
+        find("새 퀴즈 시작").performSemanticsAction(SemanticsActions.OnClick)
         find("1번째").assertExists()
         tap("종료하고 결과 보기")
         find("무한 퀴즈 결과").assertExists()
