@@ -78,7 +78,8 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
     var page by rememberSaveable { mutableStateOf("tabs") }
     var unit by rememberSaveable { mutableIntStateOf(0) }
     var index by rememberSaveable { mutableIntStateOf(0) }
-    var pos by rememberSaveable { mutableIntStateOf(0) }
+    // The position immediately after the last question represents a completed result.
+    var cursor by rememberSaveable { mutableIntStateOf(0) }
     var day by remember { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
 
@@ -87,9 +88,12 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
     LaunchedEffect(st.session, starting) {
         if (starting?.seed == st.session.seed) {
             starting = null
-            pos = 0
+            cursor = 0
             page = "quiz"
         }
+    }
+    LaunchedEffect(page, st.session.seed) {
+        if (page == "quiz" && st.queue.isEmpty()) page = "tabs"
     }
     val names=stringArrayResource(R.array.nav)
     val titles=stringArrayResource(R.array.courses)
@@ -101,9 +105,9 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
             delay(10000)
         }
     }
-    LaunchedEffect(tab,page,index,pos) { state.scrollTo(0) }
-    LaunchedEffect(page,pos,answerCount) {
-        if(page=="quiz" && answerCount>pos) {
+    LaunchedEffect(tab,page,index,cursor,st.session.seed) { state.scrollTo(0) }
+    LaunchedEffect(page,cursor,answerCount) {
+        if(page=="quiz" && answerCount>cursor) {
             delay(320)
             state.animateScrollTo(state.maxValue)
         }
@@ -132,7 +136,7 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
         confirmButton={TextButton({pending?.invoke();pending=null}){Text(s(R.string.new_quiz))}},
         dismissButton={TextButton({pending=null}){Text(s(R.string.cancel))}})
 
-    fun resume() { pos = st.answers.size; page = "quiz" }
+    fun resume() { cursor = st.answers.size; page = "quiz" }
     fun mistakes() = ask { start(st.misses.shuffled()) }
     Scaffold(containerColor=if(top) Fog else White,contentWindowInsets=WindowInsets.safeDrawing,
         bottomBar={
@@ -152,13 +156,19 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
                 onBack = { back() },
                 entryProvider = { route ->
                     NavEntry(route) {
-                        val queue = st.queue
-                        val answers = st.answers
-                        if (page == route) key(st.tab, pos, index) {
+                        val snapshot = st
+                        val queue = snapshot.queue
+                        val answers = snapshot.answers
+                        if (route == "quiz" && queue.isEmpty()) return@NavEntry
+                        // A shorter retry can be committed before the navigation effect runs.
+                        // Bind rendering and callbacks to one session and its answered prefix.
+                        val pos = cursor.coerceIn(0, minOf(answers.size, queue.size))
+                        val finished = route == "quiz" && pos == queue.size
+                        if (page == route) key(snapshot.tab, pos, index, snapshot.session.seed) {
                             Column(Modifier.widthIn(max=600.dp).fillMaxWidth().verticalScroll(state)
                                 .padding(horizontal=20.dp,vertical=16.dp),
                                 horizontalAlignment=center,verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                                if(!top && page!="result") Line {
+                                if(route != "tabs" && !finished) Line {
                                     IconButton({back()}) { Icon(Icons.Default.ArrowBack,s(R.string.back)) }
                                     when(page) {
                                         "quiz" -> {
@@ -200,11 +210,18 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
                                             ask { start(listOf(Item(entry, Kind.Recall))) }
                                         }
                                     }
-                                    "quiz" -> Quiz(st, { send(Intent.Tiles(it, pos)) }, queue, pos, answers, speak,
-                                        { send(Intent.Submit(queue[pos], it, pos)) }) {
-                                        if (pos == queue.lastIndex) page = "result" else pos++
+                                    "quiz" -> if (finished) {
+                                        Results(snapshot, { start(it) }) { page = "tabs"; select(0) }
+                                    } else {
+                                        val question = queue[pos]
+                                        val seed = snapshot.session.seed
+                                        fun isCurrent() = page == "quiz" && st.session.seed == seed && cursor == pos
+                                        Quiz(snapshot, { if (isCurrent()) send(Intent.Tiles(it, pos)) },
+                                            queue, pos, answers, speak,
+                                            { if (isCurrent()) send(Intent.Submit(question, it, pos)) }) {
+                                            if (isCurrent() && pos in answers.indices) cursor = pos + 1
+                                        }
                                     }
-                                    "result" -> Results(st, { start(it) }) { page = "tabs"; select(0) }
                                     else -> Unit
                                 }
                             }
