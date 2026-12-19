@@ -45,7 +45,7 @@ data class Word(val text: String, val reading: String, val gloss: String) {
     val label get() = "$text  ($reading)  ·  $gloss"
 }
 
-enum class Kind(val code: Int) { Meaning(0), Glyph(1), On(2), Kun(3), Tiles(4), Sentence(5), Recall(6) }
+enum class Kind(val code: Int) { Meaning(0), Glyph(1), On(2), Kun(3), Tiles(4), Sentence(5) }
 
 @Serializable
 data class Review(

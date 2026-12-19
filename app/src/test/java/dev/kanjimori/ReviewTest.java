@@ -75,10 +75,8 @@ class QuizDataChecks extends org.junit.Assert {
             assertFalse(q.getAnswer().isEmpty());
             for(int seed=0;seed<(e.getExpanded() ? 2 : 12);seed++) {
                 java.util.List<String> choices = new java.util.ArrayList<>(q.choices(entries,seed));
-                if (kind == Kind.Recall) {
-                    assertTrue(choices.isEmpty());
+                if(kind==Kind.Tiles) {
                     assertTrue(q.getAnswer().matches("[ぁ-ゖー]+"));
-                } else if(kind==Kind.Tiles) {
                     org.junit.Assert.assertEquals(8,choices.size());
                     for (char c:q.getAnswer().toCharArray())
                         org.junit.Assert.assertTrue(choices.remove(String.valueOf(c)));

@@ -34,7 +34,6 @@ data class Item @JvmOverloads constructor(val e: Entry, val kind: Kind, val vari
     }
 
     fun choices(all: List<Entry>, seed: Int): List<String> {
-        if (kind == Kind.Recall) return emptyList()
         val rng = Random(seed)
         if (e.expanded && kind != Kind.Tiles) {
             val wrong = linkedSetOf<String>()
@@ -87,7 +86,7 @@ data class Item @JvmOverloads constructor(val e: Entry, val kind: Kind, val vari
         }
         val detail = when(kind) {
             Kind.Meaning,Kind.Glyph -> e.hint
-            Kind.On,Kind.Kun,Kind.Tiles,Kind.Recall -> word.label
+            Kind.On,Kind.Kun,Kind.Tiles -> word.label
             Kind.Sentence -> prompt.replace("（　）",answer)+"\n"+translation
         }
         if (selected == answer || kind !in listOf(Kind.Meaning, Kind.Glyph)) return detail
@@ -146,9 +145,6 @@ private fun Marathon.graded(q: Item, ok: Boolean): Marathon {
 
 private val similarSets = listOf("休体木本", "林森木本", "上下中小", "日目白百", "人入八大",
     "左右友外", "土十千午", "天大本木", "間聞見目", "語読話書", "月円日明")
-
-fun String.hiragana() = java.text.Normalizer.normalize(trim(), java.text.Normalizer.Form.NFKC)
-    .map { if (it in 'ァ'..'ヶ') it - 96 else it }.joinToString("")
 
 class Catalog(val entries: List<Entry>) {
     fun resolve(token: String): Item {
@@ -210,14 +206,14 @@ data class StudyState(val catalog: Catalog, val progress: Progress, val tab: Int
         val scope = entries.filter { if (cumulative) it.level >= level else it.level == level }
         val candidates = if (cumulative) scope.filter { it.glyph in progress.visits } else scope
         return candidates.shuffled(rng).take(20).mapIndexed { i, e ->
-            val types = listOf(Kind.Meaning, Kind.Glyph, Kind.Kun, Kind.Sentence, Kind.Recall)
+            val types = listOf(Kind.Meaning, Kind.Glyph, Kind.Kun, Kind.Sentence, Kind.Tiles)
             if (cumulative) progress.pick(e.questions(), rng)
             else progress.pick(listOf(Item(e, types[i % types.size])), rng)
         }
     }
 
-    fun recallPractice(rng: Random = Random.Default, group: Int = active): List<Item> = groups[group].shuffled(rng).map {
-        progress.pick(listOf(Item(it, Kind.Recall)), rng)
+    fun tilePractice(rng: Random = Random.Default, group: Int = active): List<Item> = groups[group].shuffled(rng).map {
+        progress.pick(listOf(Item(it, Kind.Tiles)), rng)
     }
 
     fun contrastPractice(): List<Item> {
@@ -318,8 +314,8 @@ fun StudyState.reduce(event: Intent, day: Long): StudyState {
             if (session.marathon?.ended == true) return this
             val q = event.question
             if (event.position != answers.size || queue.getOrNull(event.position) != q) return this
-            val choice = if (q.kind == Kind.Recall) event.choice.hiragana() else event.choice
-            if (q.kind == Kind.Recall && (choice.isBlank() || choice.any { it !in 'ぁ'..'ゖ' && it != 'ー' })) return this
+            val choice = event.choice
+            if (q.kind == Kind.Tiles && (choice.isBlank() || choice.length != q.answer.length)) return this
             val ok = q.answer == choice
             val review = (p.reviews[q.id] ?: Review()).grade(day, ok)
             val type = q.kind.code

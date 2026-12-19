@@ -1,10 +1,32 @@
 package dev.kanjimori
 
 import java.time.ZonedDateTime
+import dev.kanjimori.data.touchOnly
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DailyTest {
+    @Test fun oldKeyboardSessionBecomesTilesExactlyOnce() {
+        val before = Progress(
+            session = Session(ids = listOf("休6:2"), marathon = Marathon(retries = mapOf("休6:2" to 8, "休4:2" to 9))),
+            reviews = mapOf("休6" to Review(0, 4, true), "休4" to Review(2, 7)),
+            scores = mapOf("休6" to Score(2,1), "休4" to Score(4,3)),
+            types = mapOf(6 to Score(2,1), 4 to Score(4,3)),
+            variants = mapOf("休6" to 2, "休4" to 1),
+            daily = mapOf(4L to Score(6,4)),
+            previous = mapOf(0 to listOf("休6", "休4"))
+        )
+        val after = before.touchOnly()
+        assertEquals(listOf("休4:2"), after.session.ids)
+        assertEquals(mapOf("休4:2" to 8), after.session.marathon?.retries)
+        assertEquals(mapOf("休4" to Score(6,4)), after.scores)
+        assertEquals(mapOf(4 to Score(6,4)), after.types)
+        assertEquals(mapOf("休4" to Review(0,4,true)), after.reviews)
+        assertEquals(mapOf("休4" to 2), after.variants)
+        assertEquals(listOf("休4"), after.previous[0])
+        assertEquals(before.daily, after.daily)
+        assertEquals(after, after.touchOnly())
+    }
     @Test fun awardsSurviveAGapAndExcludeFutureScores() {
         val history = mapOf(5L to Score(5, 4), 1L to Score(7, 6), 2L to Score(1, 0), 3L to Score(1, 0), 8L to Score(100, 100))
         assertEquals(0, cabinet(history, 0).earned)
