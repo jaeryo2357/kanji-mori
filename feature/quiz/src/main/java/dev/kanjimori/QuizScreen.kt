@@ -7,8 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,27 +57,7 @@ import dev.kanjimori.designsystem.R
         Label(q.prompt,size,bold=q.kind==Kind.Glyph,jp=q.kind!=Kind.Glyph)
         if(q.kind==Kind.Sentence) Label(q.translation,16,Gray)
     }
-    if (q.kind == Kind.Recall) {
-        if (picked == null) {
-            val focus = LocalFocusManager.current
-            var input by rememberSaveable(st.session.seed, pos) { mutableStateOf("") }
-            val kana = input.hiragana()
-            val valid = kana.isNotEmpty() && kana.all { it in 'ぁ'..'ゖ' || it == 'ー' }
-            OutlinedTextField(
-                value = input,
-                onValueChange = { if (it.length <= 32) input = it },
-                label = { Text(s(R.string.type_reading)) },
-                singleLine = true,
-                isError = input.isNotBlank() && !valid,
-                modifier = fill
-            )
-            if (input.isNotBlank() && !valid) Label(s(R.string.kana_only), 14, Red)
-            Action(s(R.string.grade), enabled = valid) {
-                focus.clearFocus()
-                grade(kana)
-            }
-        }
-    } else if(assembly && picked==null) {
+    if(assembly && picked==null) {
         var chosen by remember(q,pos,st.session.seed) { mutableStateOf(st.session.tiles) }
         fun change(str:String) { chosen=str; tiles(str) }
         val letters=chosen.map { opts[it.digitToInt()] }
@@ -103,7 +82,7 @@ import dev.kanjimori.designsystem.R
                     val active=index.digitToChar() !in chosen && chosen.length<q.answer.length
                     Surface(onClick={
                         if(index.digitToChar() !in chosen && chosen.length<q.answer.length) change(chosen+index)
-                    },modifier=Modifier.weight(1f),enabled=active,shape=round(14),
+                    },modifier=Modifier.weight(1f).testTag("kana"),enabled=active,shape=round(14),
                         color=if(active) White else Fog,border=BorderStroke(1.dp,Color(0xFFDFE5EE))) {
                         Box(Modifier.heightIn(min=58.dp),contentAlignment=Alignment.Center) {
                             Label(opts[index],25,if(active) Ink else Color(0xFFB1B9C8),jp=true)
