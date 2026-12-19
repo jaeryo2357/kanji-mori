@@ -123,7 +123,7 @@ fun ColumnScope.StudyScreen(st: StudyState, resume: () -> Unit, review: () -> Un
         if (count > 0) Action(s(R.string.start_endless), onClick = endless)
     }
     Label(s(R.string.adaptive_info), 14, Gray, modifier = fill)
-    Action(s(R.string.recall_practice, titles[target])) { practice(st.recallPractice(group=target)) }
+    Action(s(R.string.tile_practice, titles[target])) { practice(st.tilePractice(group=target)) }
     Action(s(R.string.contrast_practice), Sky, Blue) { practice(st.contrastPractice()) }
     Label(s(R.string.learn_desc),14,Gray,modifier=fill)
     selected.take(limit).forEachIndexed { number,i ->
