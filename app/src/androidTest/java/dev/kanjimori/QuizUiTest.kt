@@ -25,7 +25,17 @@ class QuizUiTest {
     }
 
     private fun answer(reading: String, correct: Boolean = true) {
-        compose.onNode(hasSetTextAction()).performTextInput(reading)
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        find("채점하기").assertIsNotEnabled()
+        reading.forEachIndexed { i, letter ->
+            val tile = hasTestTag("kana") and isEnabled()
+            val match = when {
+                correct -> tile and hasText(letter.toString())
+                i == 0 -> tile and !hasText(letter.toString())
+                else -> tile
+            }
+            compose.onAllNodes(match).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        }
         tap("채점하기")
         find(if (correct) "정답이에요!" else "아쉬워요. 다시 확인해 봐요.").assertExists()
     }
@@ -57,7 +67,7 @@ class QuizUiTest {
         find("1 / 8").assertExists()
         compose.onNodeWithContentDescription("닫기").performSemanticsAction(SemanticsActions.OnClick)
         find("학습").performSemanticsAction(SemanticsActions.OnClick)
-        find("사람과 나무 · 읽기 직접 입력").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        find("사람과 나무 · 발음 조립").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         find("새 퀴즈 시작").performSemanticsAction(SemanticsActions.OnClick)
         val words = compose.activity.resources.openRawResource(R.raw.lessons).bufferedReader().useLines { lines ->
             lines.take(5).flatMap { row ->
@@ -72,7 +82,7 @@ class QuizUiTest {
             val word = words.single { compose.onAllNodesWithText(it.text).fetchSemanticsNodes().isNotEmpty() }
             if (index == 2) {
                 missed = word
-                answer("みず", correct = false)
+                answer(word.reading, correct = false)
             } else answer(word.reading)
             if (index == 0) {
                 compose.activityRule.scenario.recreate()
