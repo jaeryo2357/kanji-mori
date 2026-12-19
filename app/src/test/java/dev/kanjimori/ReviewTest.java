@@ -33,7 +33,7 @@ class QuizDataChecks extends org.junit.Assert {
         for (String row : java.nio.file.Files.readAllLines(
                 java.nio.file.Paths.get("src/main/res/raw/lessons.txt"))) {
             Entry e = new Entry(java.util.Arrays.asList(row.split("[|]")));
-            org.junit.Assert.assertEquals(entries.size < 89 ? 3 : 1,e.getVariantCount());
+            org.junit.Assert.assertEquals(entries.size() < 89 ? 3 : 1,e.getVariantCount());
             assertFalse(e.getRadical().isEmpty());
             assertFalse(e.getHint().isEmpty());
             if(e.getExpanded()) assertTrue(e.word(0,false).getText().contains(e.getGlyph()));
