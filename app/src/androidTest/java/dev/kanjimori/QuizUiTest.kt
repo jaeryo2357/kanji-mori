@@ -122,5 +122,12 @@ class QuizUiTest {
         fire()
         check(manager.activeNotifications.isEmpty())
         device.runOnMainSync { reminders.save(false, 1200) }
+        find("학습").performSemanticsAction(SemanticsActions.OnClick)
+        find("N1").performSemanticsAction(SemanticsActions.OnClick)
+        find("N1 · 정답을 맞힌 한자 0 / 1098자").assertExists()
+        tap("N1 한자 모의고사 · 20문제")
+        find("1 / 20").assertExists()
+        compose.activityRule.scenario.recreate()
+        find("1 / 20").assertExists()
     }
 }
