@@ -61,13 +61,13 @@ class StudyStoreTest {
         assertTrue(old.grade(17, true).due > 17)
     }
 
-    @Test fun directInputAndMastery() {
+    @Test fun tileGradingAndMastery() {
         val e = Entry(entry.f.toMutableList().apply { this[9] = "やすむ" })
-        val q = Item(e, Kind.Recall)
+        val q = Item(e, Kind.Tiles)
         val begin = Intent.Begin(listOf(q))
         val start = StudyState(Catalog(listOf(e)), Progress()).reduce(begin, 10)
         assertEquals(start, start.reduce(Intent.Submit(q, " ", 0), 10))
-        val submit = Intent.Submit(q, " ﾔｽﾑ ", 0)
+        val submit = Intent.Submit(q, "やすむ", 0)
         val first = start.reduce(submit, 10)
         assertEquals(listOf("やすむ"), first.answers)
         assertEquals(0, first.mastered(e))
