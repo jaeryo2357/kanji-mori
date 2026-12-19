@@ -218,7 +218,7 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
                                         val entry = st.entries[index]
                                         Lesson(entry, speak)
                                         Mastery(st, entry, day) {
-                                            ask { start(st.replay(listOf(Item(entry, Kind.Recall)))) }
+                                            ask { start(st.replay(listOf(Item(entry, Kind.Tiles)))) }
                                         }
                                     }
                                     "quiz" -> if (finished) {
