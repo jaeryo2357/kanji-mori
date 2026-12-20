@@ -41,6 +41,8 @@ jobs:
           KANJI_UPDATE: 'true'
         run: |
           set -euo pipefail
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/preview.apk"
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/tests.apk"
           GITHUB_RUN_NUMBER=$((GITHUB_RUN_NUMBER - 1)) gradle :app:assembleDebug
           cp app/build/outputs/apk/debug/app-debug-unsigned.apk "$RUNNER_TEMP/previous.apk"
           gradle :app:assembleDebug
@@ -74,12 +76,16 @@ jobs:
             adb shell run-as dev.kanjimori.personal touch update-marker
             adb install -r "$RUNNER_TEMP/check.apk"
             adb shell run-as dev.kanjimori.personal ls update-marker
-            gradle :app:connectedDebugAndroidTest
+            adb install "$RUNNER_TEMP/preview.apk"
+            adb install "$RUNNER_TEMP/tests.apk"
+            adb shell am instrument -w dev.kanjimori.preview.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/instrumentation.txt"
+            grep -Eq '^OK [(][1-9][0-9]* tests?[)]' "$RUNNER_TEMP/instrumentation.txt"
+            python3 move.py --backup-only
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name == 'workflow_dispatch'
         with:
           name: compose-test-report
-          path: app/build/reports/androidTests/
+          path: ${{ runner.temp }}/instrumentation.txt
 
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
