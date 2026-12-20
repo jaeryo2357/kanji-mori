@@ -8,7 +8,7 @@ import org.junit.Test
 
 class DailyTest {
     @Test fun portableBackupChecksTheCatalogAndKeepsTheSession() {
-        val catalog = Catalog(listOf(Entry(listOf("休") + List(34) { "あ" })))
+        val catalog = Catalog(listOf(Entry(listOf("休") + List(34) { "やすむ" })))
         val p = Progress(session = Session(ids = listOf("休4:2"), tiles = "02"),
             daily = mapOf(20001L to Score(4, 2)), reviews = mapOf("休4" to Review(1, 20002L)),
             visits = mapOf("休" to 20001L), scores = mapOf("休4" to Score(4, 2)), bestStreak = 2)
