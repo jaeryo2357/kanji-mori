@@ -50,6 +50,46 @@
 
 현재 기기의 앱 데이터에만 기록을 저장합니다. GitHub Actions의 미리보기 앱은 `dev.kanjimori.preview`로 별도 설치하며 기존 기록은 공유되지 않습니다. 로컬 디버그 설치 ID는 `dev.kanjimori.quiz`입니다. 기존 `dev.kanjimori`와 함께 설치할 수 있으며 이전 앱 기록은 옮기지 않습니다.
 
+## 학습 기록 옮기기
+
+기록 탭 아래에서 **기록 내보내기**로 JSON을 저장하고 **기록 불러오기**로 파일을 선택합니다. 학습한 날짜 수와 마지막 학습일, 풀이 수, 오답 수를 비교한 뒤 복원합니다. 현재 기록 전체를 바꾸며 여러 기록을 합치지 않습니다. 기존 기록이 있으면 **복원 직전 기록 보기**로 한 단계 되돌릴 수 있습니다. 기기에서 앱을 지우면 이 사본도 사라집니다. 알림 설정은 이전하지 않습니다.
+
+이전 테스트 앱에 내보내기 기능이 없다면 PC에서 Python 3.9 이상과 Android SDK Platform-Tools를 준비합니다. USB 디버깅을 허용한 기기 한 대를 연결한 후 퀴즈를 마치고 홈으로 돌아가 저장이 끝날 때까지 기다리세요. `python move.py --backup-only`를 실행하면 구버전 디버그 앱을 종료하고 Room DB와 WAL의 사본에서 기록을 꺼냅니다. PC 홈의 KanjiMoriBackups와 폰 다운로드 폴더에 앱별로 JSON이 저장됩니다. DB가 없는 초기 버전이나 디버그 접근이 안 되는 앱은 건너뜁니다. 휴대폰에서 복원을 확인하기 전에는 기존 앱을 지우지 마세요. JSON은 암호화되지 않으니 보관에 주의하세요.
+
+**PC에서 직접 서명하는 방법**도 있습니다. Android 워크플로 수동 실행이 성공하면 unsigned-personal 아티팩트의 unsigned.apk를 내려받아 move.py와 같은 폴더에 둡니다. 신뢰하는 빌드인지 확인한 다음 SHA-256 지문만 소문자로 sha256.txt에 저장합니다. JDK 17과 Android SDK Build-Tools가 설치된 PC에서 `python move.py`로 백업과 설치를 함께 하거나 `python move.py --install-only`로 서명과 설치만 실행합니다. 키는 아래 절차와 같은 홈 디렉터리의 kanji-personal.jks를 사용하며, 없으면 최초 설치 시 생성합니다. 이 키는 개인 테스트용입니다. 파일을 별도로 백업하고 커밋하지 마세요.
+
+## 개인 테스트 APK 업데이트
+
+최초 한 번만 `dev.kanjimori.personal`을 새로 설치합니다. 이전 미리보기의 기록은 자동으로 옮겨지지 않으므로 기존 앱을 지우지 마세요. 이후 같은 인증서로 서명한 `kanji-mori-update-번호`의 `KanjiMori.apk`를 열어 업데이트합니다. 일반 CI의 `kanji-mori-debug`는 호환되지 않습니다.
+
+### 최초 설정
+
+개인 PC에서 JDK 17과 GitHub CLI를 준비하고 `gh auth status`로 개인 계정을 확인합니다. 아래 PowerShell은 개인 테스트 전용 키를 홈 디렉터리에 만들고 저장소에 등록합니다. 표준 디버그 암호를 사용하므로 키 파일 자체를 비밀로 관리하고 안전한 곳에 백업하세요. 출시 키를 사용하거나 키 내용을 채팅이나 저장소에 붙여 넣지 마세요.
+
+```powershell
+$repo = "jaeryo2357/kanji-mori"
+$key = Join-Path $HOME "kanji-personal.jks"
+if (!(Test-Path $key)) {
+    keytool -genkeypair -storetype JKS -keystore $key -storepass android -keypass android -alias kanji -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=KanjiMori Personal"
+    if ($LASTEXITCODE) { throw "keytool failed" }
+}
+$cert = keytool -list -v -keystore $key -storepass android -alias kanji
+if ($LASTEXITCODE -or !(($cert -join " ") -match 'SHA256:\s*([0-9A-Fa-f:]{95})')) { throw "Check certificate" }
+$sha = $Matches[1].Replace(":", "").ToLowerInvariant()
+$old = gh variable get KANJI_PERSONAL_SHA256 -R $repo 2>$null
+if ($old -and $old -ne $sha) { throw "Restore the original key from backup" }
+if (!$old) {
+    gh variable set KANJI_PERSONAL_SHA256 -R $repo --body $sha
+    if ($LASTEXITCODE) { throw "Check repository access" }
+}
+[Convert]::ToBase64String([IO.File]::ReadAllBytes($key)) | gh secret set KANJI_PERSONAL_KEYSTORE -R $repo
+if ($LASTEXITCODE) { throw "Check secret access" }
+```
+
+### 이후 APK 전달
+
+GitHub Actions → Android → Run workflow에서 `main`을 선택하고 `personal`을 켜서 새 실행을 시작합니다. 빌드와 에뮬레이터 테스트 후 별도 작업에서 서명합니다. 키가 없거나 지문이 다르면 업데이트 APK를 배포하지 않습니다. 버전 코드는 이 워크플로의 실행 번호이며 재실행은 같은 번호를 씁니다. 같은 ID와 키를 계속 유지하고 앱을 삭제하거나 저장 공간을 초기화하지 마세요.
+
 ## 빌드
 
 JDK 17, Gradle 8.13, Android SDK 36를 사용합니다. 최소 Android 버전은 8.0입니다.

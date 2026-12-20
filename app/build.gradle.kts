@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.baseline)
 }
+val updateBuild = providers.environmentVariable("KANJI_UPDATE").orNull == "true"
 android {
     namespace = "dev.kanjimori"
     compileSdk = 36
@@ -13,14 +14,21 @@ android {
         applicationId = "dev.kanjimori"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = if (updateBuild) providers.environmentVariable("GITHUB_RUN_NUMBER").get().toInt() else 1
         versionName = "0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
         debug {
-            // Ephemeral CI keys cannot update an installed development build.
-            applicationIdSuffix = if (System.getenv("GITHUB_ACTIONS") == "true") ".preview" else ".quiz"
+            applicationIdSuffix = when {
+                updateBuild -> ".personal"
+                System.getenv("GITHUB_ACTIONS") == "true" -> ".preview"
+                else -> ".quiz"
+            }
+            if (updateBuild) {
+                versionNameSuffix = "-personal"
+                signingConfig = null // Signed separately after tests. Never use the runner's debug key.
+            }
         }
         release { isMinifyEnabled = false }
     }

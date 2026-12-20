@@ -128,3 +128,65 @@ fun Progress.touchOnly(): Progress {
         scores = combined, reviews = schedules, variants = examples, types = mergedTypes,
         previous = previous.mapValues { (_, list) -> list.map(::touchToken).distinct() })
 }
+
+// Same envelope for document exports and the one-time ADB migration.
+object StudyBackup {
+    private const val maxBytes = 8 * 1024 * 1024
+
+    fun encode(progress: Progress): ByteArray {
+        val payload = Json.encodeToString(progress)
+        return """{"format":"kanjimori-v1","progress":$payload}""".encodeToByteArray()
+            .also { require(it.size <= maxBytes) }
+    }
+
+    fun read(input: java.io.InputStream, catalog: Catalog): Progress {
+        val bytes = java.io.ByteArrayOutputStream()
+        val block = ByteArray(8192)
+        while (true) {
+            val n = input.read(block)
+            if (n < 0) break
+            require(bytes.size() + n <= maxBytes)
+            bytes.write(block, 0, n)
+        }
+        val root = Json.parseToJsonElement(bytes.toByteArray().decodeToString(throwOnInvalidSequence = true))
+            as kotlinx.serialization.json.JsonObject
+        require(root["format"] == kotlinx.serialization.json.JsonPrimitive("kanjimori-v1"))
+        val p = Json.decodeFromString<Progress>(root.getValue("progress").toString()).touchOnly()
+        require(p.visits.isNotEmpty() || p.daily.values.any { it.total > 0 } ||
+            p.session.ids.isNotEmpty() || p.reviews.isNotEmpty() || p.scores.isNotEmpty())
+        val days = 0L..365000L
+        val glyphs = catalog.entries.map { it.glyph }.toSet()
+        require(p.visits.all { it.key in glyphs && it.value in days })
+        require(p.daily.keys.all { it in days } && p.types.keys.all { it in 0..5 })
+        require(p.rounds.all { it.key in catalog.groups.indices && it.value >= 0 })
+        require(p.previous.all { (i, ids) -> i in catalog.groups.indices && ids.all { it in catalog.bank } })
+        require(p.scores.keys.all { it in catalog.bank } && p.bestStreak >= 0)
+        require((p.daily.values + p.types.values + p.scores.values).all {
+            it.total in 0..20000000 && it.correct in 0..it.total
+        })
+        require(p.reviews.all { (id, r) ->
+            id in catalog.bank && r.level >= 0 && r.due in days && (r.lastDay ?: 0L) in days &&
+                r.stability in 0.0..36500.0 && r.difficulty in 0.0..10.0
+        })
+        require(p.variants.all { (id, v) -> v in 0 until catalog.bank.getValue(id).e.variantCount })
+        fun valid(token: String): Boolean {
+            val item = catalog.resolve(token)
+            return item.variant in 0 until item.e.variantCount && item.token == token
+        }
+        val s = p.session
+        require(s.group == -1 || s.group in catalog.groups.indices)
+        require(s.ids.size <= catalog.bank.size * 2 && s.ids.all(::valid))
+        require(s.answers.size <= s.ids.size && s.answers.all { it.length <= 512 })
+        if (s.tiles.isNotEmpty()) {
+            val q = catalog.resolve(s.ids[s.answers.size])
+            require(q.kind == Kind.Tiles && s.tiles.length <= q.answer.length &&
+                s.tiles.all { it in '0'..'7' } && s.tiles.toSet().size == s.tiles.length)
+        }
+        s.marathon?.let { m ->
+            require(s.ids.size == 1 && p.visits.isNotEmpty() && m.total in 0..20000000 &&
+                m.hits in 0..m.total && m.best in 0..m.hits && m.streak in 0..m.best)
+            require(m.retries.all { (token, due) -> valid(token) && due in 0..m.total + 4 })
+        }
+        return p
+    }
+}

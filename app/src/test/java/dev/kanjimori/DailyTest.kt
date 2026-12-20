@@ -2,10 +2,28 @@ package dev.kanjimori
 
 import java.time.ZonedDateTime
 import dev.kanjimori.data.touchOnly
+import dev.kanjimori.data.StudyBackup
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DailyTest {
+    @Test fun portableBackupChecksTheCatalogAndKeepsTheSession() {
+        val catalog = Catalog(listOf(Entry(listOf("休") + List(34) { "やすむ" })))
+        val p = Progress(session = Session(ids = listOf("休4:2"), tiles = "02"),
+            daily = mapOf(20001L to Score(4, 2)), reviews = mapOf("休4" to Review(1, 20002L)),
+            visits = mapOf("休" to 20001L), scores = mapOf("休4" to Score(4, 2)), bestStreak = 2)
+        fun decode(data: ByteArray) = StudyBackup.read(data.inputStream(), catalog)
+        assertEquals(p, decode(StudyBackup.encode(p)))
+        val old = p.copy(session = Session(ids = listOf("休6:2")))
+        assertEquals(listOf("休4:2"), decode(StudyBackup.encode(old)).session.ids)
+        val broken = listOf(Progress(), p.copy(daily = mapOf(4L to Score(1,2))),
+            p.copy(session = Session(ids = listOf("休4:7"))), p.copy(session = p.session.copy(tiles = "9")),
+            p.copy(variants = mapOf("木4" to 0)))
+        for (bad in broken) check(runCatching { decode(StudyBackup.encode(bad)) }.isFailure)
+        for (bad in listOf("{", "{}", StudyBackup.encode(p).decodeToString().replace("v1","v3")))
+            check(runCatching { decode(bad.encodeToByteArray()) }.isFailure)
+    }
+
     @Test fun oldKeyboardSessionBecomesTilesExactlyOnce() {
         val before = Progress(
             session = Session(ids = listOf("休6:2"), marathon = Marathon(retries = mapOf("休6:2" to 8, "休4:2" to 9))),
