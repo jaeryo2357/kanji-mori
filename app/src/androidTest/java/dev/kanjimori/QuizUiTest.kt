@@ -139,5 +139,37 @@ class QuizUiTest {
         find("1 / 20").assertExists()
         compose.activityRule.scenario.recreate()
         find("1 / 20").assertExists()
+        compose.onNodeWithContentDescription("닫기").performSemanticsAction(SemanticsActions.OnClick)
+        find("기록").performSemanticsAction(SemanticsActions.OnClick)
+        find("기록 내보내기").performScrollTo().assertExists()
+        val vm = compose.runOnIdle { androidx.lifecycle.ViewModelProvider(compose.activity)[StudyViewModel::class.java] }
+        val original = checkNotNull(vm.state.value).progress
+        val file = java.io.File(dir, "transfer.json")
+        val backupUri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".trophy", file)
+        try {
+            compose.runOnIdle { vm.export(backupUri) }
+            find("백업 파일을 저장했어요.").assertExists()
+            val exported = file.readBytes()
+            file.writeText("{}")
+            compose.runOnIdle { vm.preview(backupUri) }
+            compose.waitUntil(5000) { !vm.backup.value.busy }
+            check(vm.backup.value.preview == null && vm.state.value?.progress == original)
+            file.writeBytes(exported)
+            compose.runOnIdle { vm.preview(backupUri) }
+            find("복원할 기록 확인").assertExists()
+            check(vm.backup.value.preview == original)
+            find("취소").performSemanticsAction(SemanticsActions.OnClick)
+            val other = original.copy(session = Session(), daily = mapOf(day to Score(22, 20)))
+            file.writeBytes(dev.kanjimori.data.StudyBackup.encode(other))
+            compose.runOnIdle { vm.preview(backupUri) }
+            find("이 기록으로 복원").performSemanticsAction(SemanticsActions.OnClick)
+            find("학습 기록을 복원했어요.").assertExists()
+            check(vm.state.value?.progress == other)
+            tap("복원 직전 기록 보기")
+            find("이 기록으로 복원").performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitUntil(5000) { vm.state.value?.progress == original && !vm.backup.value.busy }
+        } finally {
+            file.delete()
+        }
     }
 }
