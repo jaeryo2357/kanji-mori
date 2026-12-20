@@ -102,4 +102,22 @@
 <string name="hide">접기</string>
 <string name="found">%1$d자</string>
 <string name="all_levels">전체</string>
+<string name="backup_title">학습 기록 백업</string>
+<string name="backup_none">이 기기에서 내보낸 기록이 없어요</string>
+<string name="backup_date">마지막 내보내기 · %1$s</string>
+<string name="backup_hint">진도, 오답, 학습일과 진행 중인 퀴즈를 JSON 파일로 저장해요. 개인 파일이라 안전한 곳에 보관해 주세요.</string>
+<string name="backup_export">기록 내보내기</string>
+<string name="backup_import">기록 불러오기</string>
+<string name="backup_undo">복원 직전 기록 보기</string>
+<string name="backup_preview">복원할 기록 확인</string>
+<string name="backup_current">지금 기기의 기록</string>
+<string name="backup_incoming">불러올 기록</string>
+<string name="backup_counts">학습 %1$d일 · 풀이 %2$d문제 · 오답 %3$d개\n마지막 학습일 %4$s</string>
+<string name="backup_warning">현재 기록이 선택한 기록으로 교체돼요. 두 기록은 합쳐지지 않아요. 복원 직전 기록은 한 번만 보관해요.</string>
+<string name="backup_apply">이 기록으로 복원</string>
+<string name="backup_write_error">내보내지 못했어요. 학습 기록과 저장 위치를 확인해 주세요.</string>
+<string name="backup_read_error">읽을 수 없거나 비어 있는 파일이에요. 칸지모리 백업 파일을 다시 선택해 주세요.</string>
+<string name="backup_restore_error">복원하지 못했어요. 저장 공간을 확인하고 다시 시도해 주세요.</string>
+<string name="backup_saved">백업 파일을 저장했어요.</string>
+<string name="backup_restored">학습 기록을 복원했어요.</string>
 </resources>
