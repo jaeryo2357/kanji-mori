@@ -342,6 +342,12 @@ class StudyStore(private val repository: StudyRepository) {
 
     suspend fun load() { mutable.value = repository.load() }
 
+    suspend fun restore(progress: Progress) {
+        val next = checkNotNull(mutable.value).copy(progress = progress)
+        repository.save(progress)
+        mutable.value = next
+    }
+
     // The ViewModel delivers intents serially. Publish only committed changes.
     suspend fun dispatch(event: Intent, day: Long) {
         val old = checkNotNull(mutable.value)
