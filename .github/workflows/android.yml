@@ -2,6 +2,11 @@ name: Android
 on:
   push:
   workflow_dispatch:
+    inputs:
+      personal:
+        description: Build an installable update with the personal test key (main only)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -47,3 +52,59 @@ jobs:
         with:
           name: compose-test-report
           path: app/build/reports/androidTests/
+
+      - name: Build and inspect unsigned update
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KANJI_UPDATE: 'true'
+        run: |
+          set -euo pipefail
+          gradle :app:assembleDebug
+          apk=app/build/outputs/apk/debug/app-debug-unsigned.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='dev.kanjimori.personal' versionCode='$GITHUB_RUN_NUMBER'" "$RUNNER_TEMP/badging"
+          cp "$apk" "$RUNNER_TEMP/unsigned.apk"
+          # Check signing compatibility without accessing the personal key or publishing this test APK.
+          signer="$(dirname "$aapt")/apksigner"
+          "$signer" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --out "$RUNNER_TEMP/check.apk" "$apk"
+          "$signer" verify --print-certs "$RUNNER_TEMP/check.apk" | grep -F 'Signer #1 certificate SHA-256 digest:'
+      - uses: actions/upload-artifact@v4
+        if: inputs.personal && github.ref == 'refs/heads/main'
+        with:
+          name: unsigned-personal
+          path: ${{ runner.temp }}/unsigned.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  sign:
+    needs: debug
+    if: inputs.personal
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require main
+        run: test "$GITHUB_REF" = refs/heads/main
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-personal
+      - name: Sign personal APK and verify certificate
+        env:
+          KEY_B64: ${{ secrets.KANJI_PERSONAL_KEYSTORE }}
+          EXPECTED_SHA256: ${{ vars.KANJI_PERSONAL_SHA256 }}
+        run: |
+          set -euo pipefail
+          : "${KEY_B64:?Missing KANJI_PERSONAL_KEYSTORE}"
+          : "${EXPECTED_SHA256:?Missing KANJI_PERSONAL_SHA256}"
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEY_B64" | base64 --decode > "$key"
+          unset KEY_B64
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" sign --ks "$key" --ks-key-alias kanji --ks-pass pass:android --out KanjiMori.apk unsigned.apk
+          "$signer" verify --print-certs KanjiMori.apk > cert.txt
+          grep -Fxi "Signer #1 certificate SHA-256 digest: $EXPECTED_SHA256" cert.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kanji-mori-update-${{ github.run_number }}
+          path: KanjiMori.apk
+          if-no-files-found: error
