@@ -35,6 +35,25 @@ jobs:
         with:
           name: unit-test-reports
           path: '**/build/reports/tests/'
+      - name: Build and inspect unsigned update
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KANJI_UPDATE: 'true'
+        run: |
+          set -euo pipefail
+          GITHUB_RUN_NUMBER=$((GITHUB_RUN_NUMBER - 1)) gradle :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug-unsigned.apk "$RUNNER_TEMP/previous.apk"
+          gradle :app:assembleDebug
+          apk=app/build/outputs/apk/debug/app-debug-unsigned.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='dev.kanjimori.personal' versionCode='$GITHUB_RUN_NUMBER'" "$RUNNER_TEMP/badging"
+          cp "$apk" "$RUNNER_TEMP/unsigned.apk"
+          # Check signing compatibility without accessing the personal key or publishing this test APK.
+          signer="$(dirname "$aapt")/apksigner"
+          "$signer" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --out "$RUNNER_TEMP/before.apk" "$RUNNER_TEMP/previous.apk"
+          "$signer" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --out "$RUNNER_TEMP/check.apk" "$apk"
+          "$signer" verify --print-certs "$RUNNER_TEMP/check.apk" | grep -F 'Signer #1 certificate SHA-256 digest:'
       - name: Allow this ephemeral runner to use hardware acceleration
         if: github.event_name == 'workflow_dispatch'
         run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
@@ -46,29 +65,18 @@ jobs:
           disable-linux-hw-accel: false
           emulator-boot-timeout: 180
           arch: x86_64
-          script: gradle :app:connectedDebugAndroidTest
+          script: |
+            adb install "$RUNNER_TEMP/before.apk"
+            adb shell run-as dev.kanjimori.personal touch update-marker
+            adb install -r "$RUNNER_TEMP/check.apk"
+            adb shell run-as dev.kanjimori.personal ls update-marker
+            gradle :app:connectedDebugAndroidTest
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name == 'workflow_dispatch'
         with:
           name: compose-test-report
           path: app/build/reports/androidTests/
 
-      - name: Build and inspect unsigned update
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          KANJI_UPDATE: 'true'
-        run: |
-          set -euo pipefail
-          gradle :app:assembleDebug
-          apk=app/build/outputs/apk/debug/app-debug-unsigned.apk
-          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
-          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='dev.kanjimori.personal' versionCode='$GITHUB_RUN_NUMBER'" "$RUNNER_TEMP/badging"
-          cp "$apk" "$RUNNER_TEMP/unsigned.apk"
-          # Check signing compatibility without accessing the personal key or publishing this test APK.
-          signer="$(dirname "$aapt")/apksigner"
-          "$signer" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --out "$RUNNER_TEMP/check.apk" "$apk"
-          "$signer" verify --print-certs "$RUNNER_TEMP/check.apk" | grep -F 'Signer #1 certificate SHA-256 digest:'
       - uses: actions/upload-artifact@v4
         if: inputs.personal && github.ref == 'refs/heads/main'
         with:
