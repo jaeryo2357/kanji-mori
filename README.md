@@ -50,6 +50,38 @@
 
 현재 기기의 앱 데이터에만 기록을 저장합니다. GitHub Actions의 미리보기 앱은 `dev.kanjimori.preview`로 별도 설치하며 기존 기록은 공유되지 않습니다. 로컬 디버그 설치 ID는 `dev.kanjimori.quiz`입니다. 기존 `dev.kanjimori`와 함께 설치할 수 있으며 이전 앱 기록은 옮기지 않습니다.
 
+## 개인 테스트 APK 업데이트
+
+최초 한 번만 `dev.kanjimori.personal`을 새로 설치합니다. 이전 미리보기의 기록은 자동으로 옮겨지지 않으므로 기존 앱을 지우지 마세요. 이후 같은 인증서로 서명한 `kanji-mori-update-번호`의 `KanjiMori.apk`를 열어 업데이트합니다. 일반 CI의 `kanji-mori-debug`는 호환되지 않습니다.
+
+### 최초 설정
+
+개인 PC에서 JDK 17과 GitHub CLI를 준비하고 `gh auth status`로 개인 계정을 확인합니다. 아래 PowerShell은 개인 테스트 전용 키를 홈 디렉터리에 만들고 저장소에 등록합니다. 표준 디버그 암호를 사용하므로 키 파일 자체를 비밀로 관리하고 안전한 곳에 백업하세요. 출시 키를 사용하거나 키 내용을 채팅이나 저장소에 붙여 넣지 마세요.
+
+```powershell
+$repo = "jaeryo2357/kanji-mori"
+$key = Join-Path $HOME "kanji-personal.jks"
+if (!(Test-Path $key)) {
+    keytool -genkeypair -storetype JKS -keystore $key -storepass android -keypass android -alias kanji -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=KanjiMori Personal"
+    if ($LASTEXITCODE) { throw "keytool failed" }
+}
+$cert = keytool -list -v -keystore $key -storepass android -alias kanji
+if ($LASTEXITCODE -or !(($cert -join " ") -match 'SHA256:\s*([0-9A-Fa-f:]{95})')) { throw "Check certificate" }
+$sha = $Matches[1].Replace(":", "").ToLowerInvariant()
+$old = gh variable get KANJI_PERSONAL_SHA256 -R $repo 2>$null
+if ($old -and $old -ne $sha) { throw "Restore the original key from backup" }
+if (!$old) {
+    gh variable set KANJI_PERSONAL_SHA256 -R $repo --body $sha
+    if ($LASTEXITCODE) { throw "Check repository access" }
+}
+[Convert]::ToBase64String([IO.File]::ReadAllBytes($key)) | gh secret set KANJI_PERSONAL_KEYSTORE -R $repo
+if ($LASTEXITCODE) { throw "Check secret access" }
+```
+
+### 이후 APK 전달
+
+GitHub Actions → Android → Run workflow에서 `main`을 선택하고 `personal`을 켜서 새 실행을 시작합니다. 빌드와 에뮬레이터 테스트 후 별도 작업에서 서명합니다. 키가 없거나 지문이 다르면 업데이트 APK를 배포하지 않습니다. 버전 코드는 이 워크플로의 실행 번호이며 재실행은 같은 번호를 씁니다. 같은 ID와 키를 계속 유지하고 앱을 삭제하거나 저장 공간을 초기화하지 마세요.
+
 ## 빌드
 
 JDK 17, Gradle 8.13, Android SDK 36를 사용합니다. 최소 Android 버전은 8.0입니다.
