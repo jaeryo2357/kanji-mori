@@ -82,11 +82,11 @@ jobs:
           path: app/build/reports/androidTests/
 
       - uses: actions/upload-artifact@v4
-        if: inputs.personal && github.ref == 'refs/heads/main'
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: unsigned-personal
           path: ${{ runner.temp }}/unsigned.apk
-          retention-days: 1
+          retention-days: 7
           if-no-files-found: error
 
   sign:
