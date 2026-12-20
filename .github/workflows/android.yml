@@ -51,8 +51,11 @@ jobs:
           cp "$apk" "$RUNNER_TEMP/unsigned.apk"
           # Check signing compatibility without accessing the personal key or publishing this test APK.
           signer="$(dirname "$aapt")/apksigner"
-          "$signer" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --out "$RUNNER_TEMP/before.apk" "$RUNNER_TEMP/previous.apk"
-          "$signer" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --out "$RUNNER_TEMP/check.apk" "$apk"
+          key="$RUNNER_TEMP/smoke.jks"
+          trap 'rm -f "$key"' EXIT
+          keytool -genkeypair -storetype JKS -keystore "$key" -storepass android -keypass android -alias kanji -keyalg RSA -keysize 3072 -validity 2 -dname "CN=Ephemeral Install Test"
+          "$signer" sign --ks "$key" --ks-key-alias kanji --ks-pass pass:android --out "$RUNNER_TEMP/before.apk" "$RUNNER_TEMP/previous.apk"
+          "$signer" sign --ks "$key" --ks-key-alias kanji --ks-pass pass:android --out "$RUNNER_TEMP/check.apk" "$apk"
           "$signer" verify --print-certs "$RUNNER_TEMP/check.apk" | grep -F 'Signer #1 certificate SHA-256 digest:'
       - name: Allow this ephemeral runner to use hardware acceleration
         if: github.event_name == 'workflow_dispatch'
