@@ -1,5 +1,7 @@
 package dev.kanjimori
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
@@ -55,7 +57,7 @@ class MainActivity : ComponentActivity() {
                     }
                 } else if (state == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                } else App(requireNotNull(state), model::send) { word ->
+                } else App(requireNotNull(state), model) { word ->
                     if (!ready || voice?.speak(word,TextToSpeech.QUEUE_FLUSH,null,word) != TextToSpeech.SUCCESS)
                         Toast.makeText(this,R.string.tts_missing,Toast.LENGTH_LONG).show()
                 }
@@ -70,7 +72,8 @@ class MainActivity : ComponentActivity() {
 
 
 @Composable
-private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> Unit) {
+private fun App(current: StudyState, model: StudyViewModel, speak: (String) -> Unit) {
+    val send = model::send
     // Retained NavEntry content must read the latest committed state.
     val st by rememberUpdatedState(current)
     val tab = st.tab
@@ -200,7 +203,10 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
                                         1 -> StudyScreen(st, ::resume, ::mistakes,
                                             { ask { start(listOf(st.endlessQuestion()), endless = true) } }, { items -> ask { start(items) } }) { ask { open(it) } }
                                         2 -> DictionaryScreen(st, ::detail)
-                                        3 -> StatisticsScreen(st, day, ::mistakes)
+                                        3 -> {
+                                            StatisticsScreen(st, day, ::mistakes)
+                                            BackupPanel(model, st.progress)
+                                        }
                                         else -> Unit
                                     }
                                     "lesson" -> {
@@ -255,4 +261,59 @@ private fun App(current: StudyState, send: (Intent) -> Unit, speak: (String) -> 
             )
         }
     }
+}
+
+@Composable
+private fun BackupPanel(model: StudyViewModel, current: Progress) {
+    val ui by model.backup.collectAsStateWithLifecycle()
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
+        it?.let(model::export)
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        it?.let(model::preview)
+    }
+    Panel {
+        Label(s(R.string.backup_title), 19, bold = true)
+        val date = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+        Label(if (ui.exported == 0L) s(R.string.backup_none) else
+            s(R.string.backup_date, date.format(java.util.Date(ui.exported))), 14, Gray)
+        Label(s(R.string.backup_hint), 14, Gray)
+        if (ui.busy) LinearProgressIndicator(modifier = fill)
+        ui.message?.let { Label(s(it), 14, Blue, true) }
+        Action(s(R.string.backup_export), enabled = !ui.busy) {
+            create.launch("KanjiMori-${LocalDate.now()}.json")
+        }
+        Action(s(R.string.backup_import), Sky, Blue, enabled = !ui.busy) {
+            open.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+        }
+        if (ui.canUndo) TextButton({ model.preview(null) }, enabled = !ui.busy) {
+            Text(s(R.string.backup_undo))
+        }
+    }
+    ui.preview?.let { incoming ->
+        AlertDialog(onDismissRequest = model::cancelPreview,
+            title = { Text(s(R.string.backup_preview)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = gap) {
+                    Summary(s(R.string.backup_current), current)
+                    Summary(s(R.string.backup_incoming), incoming)
+                    Label(s(R.string.backup_warning), 14, Gray)
+                }
+            },
+            confirmButton = {
+                TextButton(model::confirmRestore, enabled = !ui.busy) { Text(s(R.string.backup_apply)) }
+            },
+            dismissButton = {
+                TextButton(model::cancelPreview, enabled = !ui.busy) { Text(s(R.string.cancel)) }
+            })
+    }
+}
+
+@Composable
+private fun Summary(title: String, p: Progress) {
+    val days = p.daily.filterValues { it.total > 0 }
+    val last = days.keys.maxOrNull()?.let { LocalDate.ofEpochDay(it).toString() } ?: "—"
+    Label(title, 15, Blue, true)
+    Label(s(R.string.backup_counts, days.size, days.values.sumOf { it.total.toLong() },
+        p.reviews.values.count { it.missed }, last), 14)
 }
