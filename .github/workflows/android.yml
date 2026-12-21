@@ -83,6 +83,8 @@ jobs:
             grep -Eq '^OK [(][1-9][0-9]* tests?[)]' "$RUNNER_TEMP/instrumentation.txt"
             adb exec-out run-as dev.kanjimori.preview cat files/light.png > "$RUNNER_TEMP/light.png"
             adb exec-out run-as dev.kanjimori.preview cat files/dark.png > "$RUNNER_TEMP/dark.png"
+            adb exec-out run-as dev.kanjimori.preview cat files/pitch.png > "$RUNNER_TEMP/pitch.png"
+            adb exec-out run-as dev.kanjimori.preview cat files/lesson.png > "$RUNNER_TEMP/lesson.png"
             python3 move.py --backup-only
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name == 'workflow_dispatch'
@@ -92,6 +94,8 @@ jobs:
             ${{ runner.temp }}/instrumentation.txt
             ${{ runner.temp }}/light.png
             ${{ runner.temp }}/dark.png
+            ${{ runner.temp }}/pitch.png
+            ${{ runner.temp }}/lesson.png
 
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
