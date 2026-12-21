@@ -59,31 +59,31 @@ private val night = Color(0xFF211758)
         Line {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (days.total == 0) {
-                    Label(s(R.string.day_start), 20, White, true)
-                    Label(s(R.string.new_days), 13, Sky)
+                    Label(s(R.string.day_start), 20, Color.White, true)
+                    Label(s(R.string.new_days), 13, Color(0xFFEAF0FF))
                 } else {
-                    Label(s(R.string.day_count, days.elapsed), 14, Sky, true)
+                    Label(s(R.string.day_count, days.elapsed), 14, Color(0xFFEAF0FF), true)
                     Label(s(R.string.streak_title, days.streak), 29, lemon, true)
                     Label(s(when {
                         days.done -> R.string.today_done
                         days.streak > 0 -> R.string.today_todo
                         else -> R.string.today_again
-                    }), 13, White)
+                    }), 13, Color.White)
                 }
             }
             Cup(96)
         }
-        if (next != null) Box(fill.height(6.dp).clip(round(6)).background(White.copy(alpha = 0.22f))) {
+        if (next != null) Box(fill.height(6.dp).clip(round(6)).background(Color.White.copy(alpha = 0.22f))) {
             Box(Modifier.fillMaxWidth(days.streak.toFloat() / next).height(6.dp).background(lemon, round(6)))
         }
         Line {
-            Label(hint, 13, Sky, modifier = Modifier.weight(1f))
+            Label(hint, 13, Color(0xFFEAF0FF), modifier = Modifier.weight(1f))
             Spacer(Modifier.width(6.dp))
             Label(s(R.string.trophy_count, stats.earned, streakAwards.size + answerAwards.size), 13, lemon, true)
         }
     }
     if (show) Dialog(onDismissRequest = { show = false }) {
-        Column(fill.clip(round(24)).background(White).verticalScroll(rememberScrollState())
+        Column(fill.clip(round(24)).background(CardSurface).verticalScroll(rememberScrollState())
             .padding(16.dp), verticalArrangement = gap) {
             Line {
                 Label(s(R.string.trophies), 21, bold = true, modifier = Modifier.weight(1f))
