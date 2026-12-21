@@ -41,7 +41,8 @@ private val night = Color(0xFF211758)
     }
 }
 
-@Composable internal fun TrophyHeader(daily: Map<Long, Score>, day: Long, days: Days) {
+@Composable internal fun TrophyHeader(st: StudyState, day: Long, days: Days) {
+    val daily = st.progress.daily
     val stats = remember(daily, day) { cabinet(daily, day, days) }
     var show by rememberSaveable { mutableStateOf(false) }
     val next = stats.next
@@ -92,6 +93,7 @@ private val night = Color(0xFF211758)
             else Label(s(R.string.new_days), 14, Gray)
             Label(s(R.string.prize_info), 13, Gray)
             Awards(s(R.string.best_title, stats.best), streakAwards, stats.best.toLong(), R.string.streak_reward)
+            RootAwards(st)
             Awards(s(R.string.hits_title, stats.correct), answerAwards, stats.correct, R.string.hit_reward)
         }
     }
