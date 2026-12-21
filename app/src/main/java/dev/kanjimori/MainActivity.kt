@@ -76,6 +76,8 @@ private fun App(current: StudyState, model: StudyViewModel, speak: (String) -> U
     val send = model::send
     // Retained NavEntry content must read the latest committed state.
     val st by rememberUpdatedState(current)
+    var explorer by rememberSaveable { mutableStateOf<String?>(null) }
+    explorer?.let { key -> RootExplorer(st,key,send) { explorer=null } }
     val tab = st.tab
     fun select(i: Int) = send(Intent.Tab(i))
     var page by rememberSaveable { mutableStateOf("tabs") }
@@ -199,10 +201,13 @@ private fun App(current: StudyState, model: StudyViewModel, speak: (String) -> U
                                     "tabs" -> when(st.tab) {
                                         0 -> HomeScreen(st, day, ::resume, ::open,
                                             { ask { start(st.due(day)) } },
-                                            { ask { startCourse(st.active) } }, ::select, ::detail) { DailyHeader(st.progress.daily, day) }
+                                            { ask { startCourse(st.active) } }, ::select, ::detail) { DailyHeader(st, day) }
                                         1 -> StudyScreen(st, ::resume, ::mistakes,
                                             { ask { start(listOf(st.endlessQuestion()), endless = true) } }, { items -> ask { start(items) } }) { ask { open(it) } }
-                                        2 -> DictionaryScreen(st, ::detail)
+                                        2 -> {
+                                            RootLink(st,null) { explorer=it }
+                                            DictionaryScreen(st, ::detail)
+                                        }
                                         3 -> {
                                             StatisticsScreen(st, day, ::mistakes)
                                             BackupPanel(model, st.progress)
@@ -214,7 +219,7 @@ private fun App(current: StudyState, model: StudyViewModel, speak: (String) -> U
                                         val e=list[index]
                                         LaunchedEffect(e) { send(Intent.Visit(e)) }
                                         Meter((index+1f)/list.size)
-                                        Lesson(e,speak)
+                                        Lesson(e,speak) { RootLink(st,e) { explorer=it } }
                                         Action(s(if(index==list.lastIndex) R.string.quiz else R.string.next_entry)) {
                                             if(index==list.lastIndex) startCourse(unit) else index++
                                         }
@@ -222,12 +227,21 @@ private fun App(current: StudyState, model: StudyViewModel, speak: (String) -> U
                                     }
                                     "detail" -> {
                                         val entry = st.entries[index]
-                                        Lesson(entry, speak)
+                                        Lesson(entry, speak) { RootLink(st,entry) { explorer=it } }
                                         Mastery(st, entry, day) {
                                             ask { start(st.replay(listOf(Item(entry, Kind.Tiles)))) }
                                         }
                                     }
                                     "quiz" -> if (finished) {
+                                        queue.map { it.e }.distinctBy { it.radical }.firstOrNull { entry ->
+                                            snapshot.catalog.roots.groups.getValue(entry.radical).count {
+                                                it.glyph in snapshot.progress.visits
+                                            } >= 3
+                                        }?.let { entry ->
+                                            TextButton({ explorer=entry.radical }) {
+                                                Text("공통점 발견 · ${entry.radical} 부수 모아 보기 ›")
+                                            }
+                                        }
                                         Results(snapshot, { items ->
                                             val group = snapshot.session.group
                                             if (group in snapshot.groups.indices &&
