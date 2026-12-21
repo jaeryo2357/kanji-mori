@@ -154,6 +154,7 @@ object StudyBackup {
         val p = Json.decodeFromString<Progress>(root.getValue("progress").toString()).touchOnly()
         require(p.visits.isNotEmpty() || p.daily.values.any { it.total > 0 } ||
             p.session.ids.isNotEmpty() || p.reviews.isNotEmpty() || p.scores.isNotEmpty())
+        require((p.rootWins + p.rootMisses).all(catalog.roots::valid))
         val days = 0L..365000L
         val glyphs = catalog.entries.map { it.glyph }.toSet()
         require(p.visits.all { it.key in glyphs && it.value in days })
