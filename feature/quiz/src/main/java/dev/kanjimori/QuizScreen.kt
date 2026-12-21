@@ -66,7 +66,7 @@ import dev.kanjimori.designsystem.R
                 val desc=s(R.string.remove,i+1)
                 Box(Modifier.widthIn(max=62.dp).weight(1f,fill=false).height(62.dp)
                     .clip(round(12)).background(if(i<chosen.length) Sky else Fog)
-                    .border(1.dp,if(i<chosen.length) Blue else Color(0xFFDCE3EE),round(12))
+                    .border(1.dp,if(i<chosen.length) Blue else MaterialTheme.colorScheme.outlineVariant,round(12))
                     .clickable(enabled=i<chosen.length,onClickLabel=desc) {
                         if(i<chosen.length) change(chosen.removeRange(i,i+1))
                     }.padding(horizontal=6.dp).fillMaxWidth(),contentAlignment=Alignment.Center) {
@@ -83,9 +83,9 @@ import dev.kanjimori.designsystem.R
                     Surface(onClick={
                         if(index.digitToChar() !in chosen && chosen.length<q.answer.length) change(chosen+index)
                     },modifier=Modifier.weight(1f).testTag("kana"),enabled=active,shape=round(14),
-                        color=if(active) White else Fog,border=BorderStroke(1.dp,Color(0xFFDFE5EE))) {
+                        color=if(active) CardSurface else Fog,border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)) {
                         Box(Modifier.heightIn(min=58.dp),contentAlignment=Alignment.Center) {
-                            Label(opts[index],25,if(active) Ink else Color(0xFFB1B9C8),jp=true)
+                            Label(opts[index],25,if(active) Ink else Gray.copy(alpha=.65f),jp=true)
                         }
                     }
                 }
@@ -102,13 +102,13 @@ import dev.kanjimori.designsystem.R
                     val wrong=option==picked && !ok
                     val accent=when {correct->Green; wrong->Red; else->Ink}
                     val bg by animateColorAsState(when {
-                        correct->Color(0xFFE8F9F1)
-                        wrong->Color(0xFFFFEFEF)
-                        else->White
+                        correct->MaterialTheme.colorScheme.tertiaryContainer
+                        wrong->MaterialTheme.colorScheme.errorContainer
+                        else->CardSurface
                     },label="choice")
                     Surface(onClick={grade(option)},modifier=Modifier.weight(1f),
                         shape=round(17),enabled=picked==null,color=bg,
-                        border=BorderStroke(1.5.dp,if(correct||wrong) accent else Color(0xFFDFE5EE))) {
+                        border=BorderStroke(1.5.dp,if(correct||wrong) accent else MaterialTheme.colorScheme.outlineVariant)) {
                         Box(Modifier.heightIn(min=78.dp).padding(8.dp),contentAlignment=Alignment.Center) {
                             Text(option,color=accent,fontWeight=FontWeight.SemiBold,
                                 fontSize=when {option.length==1->34;option.length>5->16;else->19}.sp,
@@ -123,7 +123,7 @@ import dev.kanjimori.designsystem.R
     }
     AnimatedVisibility(visible=picked!=null,enter=fadeIn()+expandVertically()) {
         val color=if(ok) Green else Red
-        Panel(if(ok) Color(0xFFE9F9F1) else Color(0xFFFFF0F0)) {
+        Panel(if(ok) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer) {
             Label(s(if(ok) R.string.success else R.string.oops),17,color,true,
                 Modifier.semantics { liveRegion=LiveRegionMode.Polite })
             Line {
