@@ -47,6 +47,45 @@ class QuizUiTest {
         find("취소").performSemanticsAction(SemanticsActions.OnClick)
         val device = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
         val context = device.targetContext
+        val systemDark = context.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        fun checkIcons(dark: Boolean) {
+            compose.runOnIdle {
+                val w = compose.activity.window
+                val bars = androidx.core.view.WindowCompat.getInsetsController(w, w.decorView)
+                check(bars.isAppearanceLightStatusBars == !dark) { "Status bar contrast mismatch" }
+                if (android.os.Build.VERSION.SDK_INT >= 27)
+                    check(bars.isAppearanceLightNavigationBars == !dark) { "Navigation bar contrast mismatch" }
+            }
+        }
+        fun homePreview(name: String) {
+            find("홈").performSemanticsAction(SemanticsActions.OnClick)
+            find("첫 퀴즈에 도전해 봐요").assertExists()
+            compose.waitForIdle()
+            if (androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("preview") == "true") {
+                device.uiAutomation.waitForIdle(400, 5000)
+                val image = checkNotNull(device.uiAutomation.takeScreenshot())
+                context.openFileOutput(name, 0).use { image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
+                image.recycle()
+            }
+        }
+        checkIcons(systemDark)
+        find("기록").performSemanticsAction(SemanticsActions.OnClick)
+        find("라이트").performSemanticsAction(SemanticsActions.OnClick)
+        checkIcons(false)
+        compose.activityRule.scenario.recreate()
+        find("라이트").assertIsSelected()
+        checkIcons(false)
+        homePreview("light.png")
+        find("기록").performSemanticsAction(SemanticsActions.OnClick)
+        find("다크").performSemanticsAction(SemanticsActions.OnClick)
+        checkIcons(true)
+        homePreview("dark.png")
+        find("기록").performSemanticsAction(SemanticsActions.OnClick)
+        find("시스템").performSemanticsAction(SemanticsActions.OnClick)
+        checkIcons(systemDark)
+        find("홈").performSemanticsAction(SemanticsActions.OnClick)
+        find("첫 퀴즈에 도전해 봐요").assertExists()
         val reminders = DailyReminder(context)
         check(!reminders.enabled)
         if (android.os.Build.VERSION.SDK_INT >= 33) {

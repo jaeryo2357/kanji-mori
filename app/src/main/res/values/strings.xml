@@ -1,4 +1,15 @@
 <resources>
+    <string name="appearance">화면 테마</string>
+    <string-array name="appearance_modes">
+        <item>시스템</item>
+        <item>라이트</item>
+        <item>다크</item>
+    </string-array>
+    <style name="KanjiLaunch" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F5F7FB</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
     <string name="app_name">칸지모리 퀴즈</string>
     <color name="kanji_blue">#315CE8</color>
     <string name="day_count">학습 %1$d일차</string>

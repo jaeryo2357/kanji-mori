@@ -46,7 +46,7 @@ fun ColumnScope.DictionaryScreen(st: StudyState, detail: (Entry) -> Unit) {
     Label(s(R.string.found,filtered.size),14,Gray)
     if(filtered.isEmpty()) Label(s(R.string.none))
     filtered.take(limit).forEach { e ->
-        Row(fill.clip(round(16)).background(White).clickable {detail(e)}.padding(16.dp),
+        Row(fill.clip(round(16)).background(CardSurface).clickable {detail(e)}.padding(16.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap) {
             Label(e.glyph,32,jp=true)
             Column(Modifier.weight(1f)) {

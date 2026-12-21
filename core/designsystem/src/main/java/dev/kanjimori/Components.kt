@@ -21,14 +21,45 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kanjimori.designsystem.R
 
-val Blue = Color(0xFF315CE8)
-val Ink = Color(0xFF20283B)
-val Gray = Color(0xFF626F86)
-val White = Color.White
-val Fog = Color(0xFFF5F7FB)
-val Sky = Color(0xFFEAF0FF)
-val Green = Color(0xFF087451)
-val Red = Color(0xFFC03947)
+private val dayColors = lightColorScheme(
+    primary = Color(0xFF315CE8), onPrimary = Color.White,
+    primaryContainer = Color(0xFFEAF0FF), onPrimaryContainer = Color(0xFF163680),
+    background = Color(0xFFF5F7FB), onBackground = Color(0xFF20283B),
+    surface = Color.White, onSurface = Color(0xFF20283B),
+    onSurfaceVariant = Color(0xFF59667D), outlineVariant = Color(0xFFD8E0EE),
+    secondaryContainer = Color(0xFFF1EDFF), onSecondaryContainer = Color(0xFF6140BE),
+    tertiary = Color(0xFF087451), tertiaryContainer = Color(0xFFE8F9F1),
+    error = Color(0xFFAC303E), errorContainer = Color(0xFFFFEFEF)
+)
+private val nightColors = darkColorScheme(
+    primary = Color(0xFFA9C4FF), onPrimary = Color(0xFF102960),
+    primaryContainer = Color(0xFF233A62), onPrimaryContainer = Color(0xFFDBE7FF),
+    background = Color(0xFF0E1420), onBackground = Color(0xFFEDF2FF),
+    surface = Color(0xFF192232), onSurface = Color(0xFFEDF2FF),
+    surfaceVariant = Color(0xFF263249), onSurfaceVariant = Color(0xFFBEC9DE),
+    surfaceContainer = Color(0xFF1A2436), surfaceContainerHigh = Color(0xFF232F43),
+    surfaceContainerHighest = Color(0xFF2D3B52), outline = Color(0xFF91A1BC),
+    outlineVariant = Color(0xFF43516A), secondary = Color(0xFFCAB9FF),
+    secondaryContainer = Color(0xFF392D59), onSecondaryContainer = Color(0xFFDFD3FF),
+    tertiary = Color(0xFF82E4B7), tertiaryContainer = Color(0xFF123D33),
+    error = Color(0xFFFFACB2), errorContainer = Color(0xFF4C252F)
+)
+
+@Composable
+fun KanjiTheme(dark: Boolean, content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = if (dark) nightColors else dayColors) {
+        Surface(Modifier.fillMaxSize(), color = Fog, content = content)
+    }
+}
+
+val Blue @Composable get() = MaterialTheme.colorScheme.primary
+val Ink @Composable get() = MaterialTheme.colorScheme.onSurface
+val Gray @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+val CardSurface @Composable get() = MaterialTheme.colorScheme.surface
+val Fog @Composable get() = MaterialTheme.colorScheme.background
+val Sky @Composable get() = MaterialTheme.colorScheme.primaryContainer
+val Green @Composable get() = MaterialTheme.colorScheme.tertiary
+val Red @Composable get() = MaterialTheme.colorScheme.error
 val gap = Arrangement.spacedBy(12.dp)
 val center = Alignment.CenterHorizontally
 val fill = Modifier.fillMaxWidth()
@@ -40,14 +71,14 @@ fun round(n: Int) = RoundedCornerShape(n.dp)
         fontWeight=if(bold) FontWeight.Bold else FontWeight.Normal,
         fontFamily=if(jp) FontFamily.Serif else FontFamily.Default)
 }
-@Composable fun Panel(bg: Color = White, content: @Composable ColumnScope.()->Unit) {
+@Composable fun Panel(bg: Color = CardSurface, content: @Composable ColumnScope.()->Unit) {
     Column(fill.background(bg,round(22)).padding(18.dp),verticalArrangement=gap,content=content)
 }
 @Composable fun Line(content: @Composable RowScope.()->Unit) {
     Row(fill,horizontalArrangement=Arrangement.SpaceBetween,
         verticalAlignment=Alignment.CenterVertically,content=content)
 }
-@Composable fun Action(text:String, bg:Color=Blue, fg:Color=White,
+@Composable fun Action(text:String, bg:Color=Blue, fg:Color=MaterialTheme.colorScheme.onPrimary,
     enabled:Boolean=true, onClick:()->Unit) {
     Button(onClick,fill.heightIn(min=56.dp),enabled=enabled,shape=round(16),
         colors=ButtonDefaults.buttonColors(containerColor=bg,contentColor=fg)) {
@@ -59,7 +90,7 @@ fun round(n: Int) = RoundedCornerShape(n.dp)
 }
 @Composable fun Meter(fraction:Float) {
     val value by animateFloatAsState(fraction.coerceIn(0f,1f), label="progress")
-    Box(fill.height(8.dp).clip(round(6)).background(Color(0xFFE4E9F2))) {
+    Box(fill.height(8.dp).clip(round(6)).background(MaterialTheme.colorScheme.outlineVariant)) {
         Box(Modifier.fillMaxWidth(value).fillMaxHeight().background(Blue,round(6)))
     }
 }

@@ -10,14 +10,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlin.random.Random
 
-private val Plum = Color(0xFF6140BE)
-private val Lilac = Color(0xFFF1EDFF)
+private val Plum @Composable get() = MaterialTheme.colorScheme.onSecondaryContainer
+private val Lilac @Composable get() = MaterialTheme.colorScheme.secondaryContainer
 private val Gold = Color(0xFFFFDE83)
 
 private fun RootBook.seen(root: String, p: Progress) =
@@ -30,13 +33,13 @@ internal fun RootLink(st: StudyState, e: Entry?, open: (String) -> Unit) {
     val key = e?.radical ?: book.keys.filter { book.seen(it, p).size >= 3 }
         .maxByOrNull { k -> book.seen(k, p).maxOf { p.visits.getValue(it.glyph) } }
     if (e == null) {
-        Column(fill.clip(round(22)).background(Brush.linearGradient(listOf(Color(0xFF28245B), Plum)))
+        Column(fill.clip(round(22)).background(Brush.linearGradient(listOf(Color(0xFF28245B), Color(0xFF5232A5))))
             .clickable { open("") }.padding(18.dp), verticalArrangement = gap) {
             Line {
-                Label("부수 도감", 20, White, true)
+                Label("부수 도감", 20, Color.White, true)
                 Label("모두 보기 ›", 14, Gold, true)
             }
-            if (key == null) Label("같은 부수의 한자를 세 글자 만나면 공통점을 알려 줄게요.", 14, White)
+            if (key == null) Label("같은 부수의 한자를 세 글자 만나면 공통점을 알려 줄게요.", 14, Color.White)
             else Discovery(book, p, key, true)
         }
     } else {
@@ -87,8 +90,8 @@ internal fun RootLink(st: StudyState, e: Entry?, open: (String) -> Unit) {
 private fun Discovery(book: RootBook, p: Progress, key: String, dark: Boolean) {
     val seen = book.seen(key,p)
     Label("공통점 발견  ·  $key  ${seen.size}자",15,if(dark) Gold else Green,true)
-    Label(seen.take(6).joinToString("  ") { it.glyph },24,if(dark) White else Ink,true,jp=true)
-    Label(rootGuides[key]?.hint ?: "이 글자들의 사전 부수는 모두 $key 이에요.",14,if(dark) White else Gray)
+    Label(seen.take(6).joinToString("  ") { it.glyph },24,if(dark) Color.White else Ink,true,jp=true)
+    Label(rootGuides[key]?.hint ?: "이 글자들의 사전 부수는 모두 $key 이에요.",14,if(dark) Color.White else Gray)
 }
 
 @Composable
@@ -101,17 +104,17 @@ internal fun RootAwards(st: StudyState) {
         Triple("마음을 읽는 자",mastered("心"),15), Triple("한자 분석가",wins.count { it.startsWith("b") },50),
         Triple("부수 마스터",rootGuides.keys.count { k -> book.groups[k].orEmpty().count { "r"+it.glyph in wins } >= 3 },50)
     )
-    Column(fill.clip(round(22)).background(Brush.linearGradient(listOf(Color(0xFF211758),Plum)))
+    Column(fill.clip(round(22)).background(Brush.linearGradient(listOf(Color(0xFF211758),Color(0xFF5232A5))))
         .padding(18.dp),verticalArrangement=gap) {
         Label("부수 트로피   ${awards.count { it.second >= it.third }} / 5",19,Gold,true)
-        Label("水 · 艸 · 心은 한 유형 이상 숙달한 글자, 분석가는 맞힌 조합, 마스터는 세 글자 이상 맞힌 핵심 부수를 세요.",13,White)
+        Label("水 · 艸 · 心은 한 유형 이상 숙달한 글자, 분석가는 맞힌 조합, 마스터는 세 글자 이상 맞힌 핵심 부수를 세요.",13,Color.White)
         awards.forEachIndexed { i, (title,count,goal) ->
             Line {
                 Label((if(count >= goal) "★ " else "☆ ") + listOf("水  ","艸  ","心  ","","")[i]+title,
-                    15,if(count >= goal) Gold else White,true)
+                    15,if(count >= goal) Gold else Color.White,true)
                 Label("$count / $goal",13,Gold)
             }
-            Box(fill.height(5.dp).clip(round(6)).background(White.copy(alpha=.2f))) {
+            Box(fill.height(5.dp).clip(round(6)).background(Color.White.copy(alpha=.2f))) {
                 Box(Modifier.fillMaxWidth((count.toFloat()/goal).coerceAtMost(1f)).height(5.dp).background(Gold))
             }
         }
@@ -140,6 +143,9 @@ internal fun RootExplorer(st: StudyState, initial: String, send: (Intent) -> Uni
         }
     }
     Dialog(onDismissRequest=::back, properties=DialogProperties(usePlatformDefaultWidth=false)) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        val dark = Fog.luminance() < 0.5f
+        SideEffect { window?.syncBarIcons(dark) }
         Column(Modifier.fillMaxSize().background(Fog).safeDrawingPadding(), horizontalAlignment=center) {
             Line {
                 TextButton(::back) { Text(if (mode.isEmpty() && root.isEmpty()) "돌아가기" else "‹ 이전") }
@@ -227,7 +233,7 @@ internal fun RootExplorer(st: StudyState, initial: String, send: (Intent) -> Uni
                             val guide=rootGuides[k]
                             val seen=book.seen(k,p)
                             val entries=book.groups.getValue(k)
-                            Row(fill.clip(round(18)).background(White).clickable { root=k }.padding(14.dp),
+                            Row(fill.clip(round(18)).background(CardSurface).clickable { root=k }.padding(14.dp),
                                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap) {
                                 Label(k,30,Plum,true,Modifier.background(Lilac,round(12)).padding(9.dp),true)
                                 Column(Modifier.weight(1f)) {
@@ -295,7 +301,7 @@ private fun RootRound(
                         send(Intent.RootAnswer(q.id,choice))
                     }
                 },enabled=picked==null,modifier=Modifier.weight(1f).testTag("root-choice"),
-                    color=White,shape=round(18),border=BorderStroke(1.dp,color.copy(alpha=.4f))) {
+                    color=CardSurface,shape=round(18),border=BorderStroke(1.dp,color.copy(alpha=.4f))) {
                     Box(Modifier.padding(14.dp),contentAlignment=Alignment.Center) {
                         Label(choice,34,color,true,jp=true)
                     }

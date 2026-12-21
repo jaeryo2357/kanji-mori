@@ -3,6 +3,10 @@ package dev.kanjimori
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
+import android.view.Window
+import android.content.res.Configuration
+import androidx.activity.SystemBarStyle
+import androidx.core.view.WindowCompat
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -19,7 +23,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource as s
 import androidx.compose.ui.semantics.*
@@ -35,20 +38,48 @@ import androidx.navigation3.ui.NavDisplay
 import dagger.hilt.android.AndroidEntryPoint
 import dev.kanjimori.designsystem.R
 
-@AndroidEntryPoint
+private enum class Appearance {
+    SYSTEM, LIGHT, DARK;
 
+    fun dark(systemDark: Boolean) = when (this) {
+        SYSTEM -> systemDark
+        LIGHT -> false
+        DARK -> true
+    }
+}
+
+internal fun Window.syncBarIcons(dark: Boolean) {
+    WindowCompat.getInsetsController(this, decorView).apply {
+        isAppearanceLightStatusBars = !dark
+        isAppearanceLightNavigationBars = !dark
+    }
+}
+
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private var voice: TextToSpeech? = null
     private var ready = false
     override fun onCreate(savedInstanceState: Bundle?) {
+        val settings = getSharedPreferences("appearance", MODE_PRIVATE)
+        val saved = settings.getString("theme", null)
+        val initial = Appearance.entries.firstOrNull { it.name == saved } ?: Appearance.SYSTEM
+        val darkAtLaunch = initial.dark(resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
+        setTheme(if (darkAtLaunch) android.R.style.Theme_Material_NoActionBar
+            else android.R.style.Theme_Material_Light_NoActionBar)
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        val bars = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT,
+            android.graphics.Color.TRANSPARENT) { darkAtLaunch }
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         val model by viewModels<StudyViewModel>()
         voice = TextToSpeech(this) { status ->
             ready = status == TextToSpeech.SUCCESS && (voice?.setLanguage(Locale.JAPAN) ?: -1) >= 0
         }
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Blue, surface = White, onSurface = Ink)) {
+            var appearance by remember { mutableStateOf(initial) }
+            val dark = appearance.dark(isSystemInDarkTheme())
+            SideEffect { window.syncBarIcons(dark) }
+            KanjiTheme(dark) {
                 val state by model.state.collectAsStateWithLifecycle()
                 val error by model.error.collectAsStateWithLifecycle()
                 if (error) {
@@ -57,7 +88,10 @@ class MainActivity : ComponentActivity() {
                     }
                 } else if (state == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                } else App(requireNotNull(state), model) { word ->
+                } else App(requireNotNull(state), model, appearance, { selected ->
+                    appearance = selected
+                    settings.edit().putString("theme", selected.name).apply()
+                }) { word ->
                     if (!ready || voice?.speak(word,TextToSpeech.QUEUE_FLUSH,null,word) != TextToSpeech.SUCCESS)
                         Toast.makeText(this,R.string.tts_missing,Toast.LENGTH_LONG).show()
                 }
@@ -72,10 +106,12 @@ class MainActivity : ComponentActivity() {
 
 
 @Composable
-private fun App(current: StudyState, model: StudyViewModel, speak: (String) -> Unit) {
+private fun App(current: StudyState, model: StudyViewModel, appearance: Appearance,
+                changeAppearance: (Appearance) -> Unit, speak: (String) -> Unit) {
     val send = model::send
     // Retained NavEntry content must read the latest committed state.
     val st by rememberUpdatedState(current)
+    val selectedTheme by rememberUpdatedState(appearance)
     var explorer by rememberSaveable { mutableStateOf<String?>(null) }
     explorer?.let { key -> RootExplorer(st,key,send) { explorer=null } }
     val tab = st.tab
@@ -148,9 +184,9 @@ private fun App(current: StudyState, model: StudyViewModel, speak: (String) -> U
 
     fun resume() { cursor = if (st.session.marathon != null) 0 else st.answers.size; page = "quiz" }
     fun mistakes() = ask { start(st.misses.shuffled()) }
-    Scaffold(containerColor=if(top) Fog else White,contentWindowInsets=WindowInsets.safeDrawing,
+    Scaffold(containerColor=if(top) Fog else CardSurface,contentWindowInsets=WindowInsets.safeDrawing,
         bottomBar={
-            if(top) NavigationBar(containerColor=White,tonalElevation=0.dp) {
+            if(top) NavigationBar(containerColor=CardSurface,tonalElevation=0.dp) {
                 val icons=listOf(Icons.Default.Home,Icons.Default.PlayArrow,Icons.Default.List,Icons.Default.DateRange)
                 names.forEachIndexed { i,name ->
                     NavigationBarItem(selected=tab==i,onClick={select(i)},
@@ -209,6 +245,7 @@ private fun App(current: StudyState, model: StudyViewModel, speak: (String) -> U
                                             DictionaryScreen(st, ::detail)
                                         }
                                         3 -> {
+                                            AppearancePanel(selectedTheme, changeAppearance)
                                             StatisticsScreen(st, day, ::mistakes)
                                             BackupPanel(model, st.progress)
                                         }
@@ -330,4 +367,20 @@ private fun Summary(title: String, p: Progress) {
     Label(title, 15, Blue, true)
     Label(s(R.string.backup_counts, days.size, days.values.sumOf { it.total.toLong() },
         p.reviews.values.count { it.missed }, last), 14)
+}
+
+@Composable
+private fun AppearancePanel(current: Appearance, change: (Appearance) -> Unit) {
+    val options = stringArrayResource(dev.kanjimori.R.array.appearance_modes)
+    Panel {
+        Label(s(dev.kanjimori.R.string.appearance), 18, bold = true)
+        SingleChoiceSegmentedButtonRow(fill) {
+            Appearance.entries.forEachIndexed { i, choice ->
+                SegmentedButton(
+                    selected = current == choice, onClick = { change(choice) },
+                    shape = SegmentedButtonDefaults.itemShape(i, Appearance.entries.size)
+                ) { Text(options[i]) }
+            }
+        }
+    }
 }

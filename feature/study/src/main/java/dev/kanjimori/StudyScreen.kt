@@ -109,7 +109,7 @@ fun ColumnScope.StudyScreen(st: StudyState, resume: () -> Unit, review: () -> Un
         Label(if (solved == glyphs.size) s(R.string.badge_ready,level)
             else s(R.string.badge_left,level,glyphs.size-solved),14,Blue,true)
         Action(s(R.string.mock,level)){practice(st.levelTest(level,false))}
-        if(mix>0) Action(s(R.string.mix,level,mix),White,Blue){practice(st.levelTest(level,true))}
+        if(mix>0) Action(s(R.string.mix,level,mix),CardSurface,Blue){practice(st.levelTest(level,true))}
         else Label(s(R.string.mix_empty),14,Gray)
     }
     if(incomplete) Action(s(R.string.resume)){resume()}
@@ -129,7 +129,7 @@ fun ColumnScope.StudyScreen(st: StudyState, resume: () -> Unit, review: () -> Un
     Label(s(R.string.learn_desc),14,Gray,modifier=fill)
     selected.take(limit).forEachIndexed { number,i ->
         val items=st.groups[i]
-        Row(fill.clip(round(20)).background(White).clickable {open(i)}.padding(18.dp),
+        Row(fill.clip(round(20)).background(CardSurface).clickable {open(i)}.padding(18.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap) {
             Badge((number+1).toString().padStart(2,'0'))
             Column(Modifier.weight(1f)) {

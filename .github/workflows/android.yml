@@ -78,14 +78,20 @@ jobs:
             adb shell run-as dev.kanjimori.personal ls update-marker
             adb install "$RUNNER_TEMP/preview.apk"
             adb install "$RUNNER_TEMP/tests.apk"
-            adb shell am instrument -w dev.kanjimori.preview.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/instrumentation.txt"
+            adb shell cmd uimode night yes
+            adb shell am instrument -w -e preview true dev.kanjimori.preview.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/instrumentation.txt"
             grep -Eq '^OK [(][1-9][0-9]* tests?[)]' "$RUNNER_TEMP/instrumentation.txt"
+            adb exec-out run-as dev.kanjimori.preview cat files/light.png > "$RUNNER_TEMP/light.png"
+            adb exec-out run-as dev.kanjimori.preview cat files/dark.png > "$RUNNER_TEMP/dark.png"
             python3 move.py --backup-only
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name == 'workflow_dispatch'
         with:
           name: compose-test-report
-          path: ${{ runner.temp }}/instrumentation.txt
+          path: |
+            ${{ runner.temp }}/instrumentation.txt
+            ${{ runner.temp }}/light.png
+            ${{ runner.temp }}/dark.png
 
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'

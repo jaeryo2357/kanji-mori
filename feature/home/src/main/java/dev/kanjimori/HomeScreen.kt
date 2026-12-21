@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource as s
 import androidx.compose.ui.semantics.*
@@ -19,23 +20,26 @@ import androidx.compose.ui.unit.sp
 import dev.kanjimori.designsystem.R
 
 @Composable private fun Hero(group: List<Entry>, title:String, index:Int, resume:Boolean, start:()->Unit) {
-    Column(fill.background(Blue,round(26)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
+    val banner = if (Fog.luminance() < 0.5f) Color(0xFF24468F) else Color(0xFF315CE8)
+    val paper = Color.White
+    val note = Color(0xFFEAF0FF)
+    Column(fill.background(banner,round(26)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
         Line {
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Label(s(R.string.lesson_no,index+1),13,Sky,true)
-                Label(title,23,White,true)
-                Label(s(R.string.summary,group.size,group.size + 3),13,Sky)
+                Label(s(R.string.lesson_no,index+1),13,note,true)
+                Label(title,23,paper,true)
+                Label(s(R.string.summary,group.size,group.size + 3),13,note)
             }
             Box(Modifier.width(94.dp).height(98.dp),contentAlignment=Alignment.Center) {
                 listOf(-15f,10f).forEachIndexed { i,angle ->
                     Box(Modifier.offset(x=if(i==0) (-12).dp else 8.dp).rotate(angle).size(64.dp,82.dp)
-                        .background(if(i==0) Color(0xFF84A6FF) else White,round(12)),contentAlignment=Alignment.Center) {
-                        Label(group[i].glyph,42,Blue,true,jp=true)
+                        .background(if(i==0) Color(0xFF84A6FF) else paper,round(12)),contentAlignment=Alignment.Center) {
+                        Label(group[i].glyph,42,Color(0xFF183A90),true,jp=true)
                     }
                 }
             }
         }
-        Action(s(if(resume) R.string.resume else R.string.start)+"   →",White,Blue,onClick=start)
+        Action(s(if(resume) R.string.resume else R.string.start)+"   →",paper,banner,onClick=start)
     }
 }
 
@@ -65,7 +69,7 @@ fun ColumnScope.HomeScreen(st: StudyState, day: Long, resume: () -> Unit,
     group.chunked(5).forEach { entries ->
         Row(fill,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             entries.forEach { e ->
-                Column(Modifier.weight(1f).clip(round(14)).background(White)
+                Column(Modifier.weight(1f).clip(round(14)).background(CardSurface)
                     .clickable {detail(e)}.padding(vertical=12.dp),horizontalAlignment=center) {
                     Label(e.glyph,29,jp=true)
                     Label(e.meaning,11,if(st.viewed(e,day)) Blue else Gray)
