@@ -1,6 +1,15 @@
 package dev.kanjimori
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -50,22 +59,30 @@ class PitchBook(raw: String) {
     operator fun get(word: Word) = words[word.text to word.reading]
 }
 
-private data class PitchUi(val book: PitchBook?, val enabled: Boolean, val change: (Boolean) -> Unit)
-private val LocalPitch = compositionLocalOf { PitchUi(null, true, {}) }
+private enum class DisplayMode(val title: String) {
+    ON_DEMAND("필요할 때"), ALWAYS("항상"), OFF("끄기")
+}
+
+private data class PitchUi(val book: PitchBook?, val mode: DisplayMode, val change: (DisplayMode) -> Unit)
+private val LocalPitch = compositionLocalOf { PitchUi(null, DisplayMode.ON_DEMAND, {}) }
 
 @Composable
 fun PitchScope(rawId: Int, content: @Composable () -> Unit) {
     val context = LocalContext.current.applicationContext
     val prefs = remember { context.getSharedPreferences("appearance",0) }
-    var enabled by remember { mutableStateOf(prefs.getBoolean("pitch", true)) }
+    var mode by remember {
+        val saved = prefs.getString("pitchMode", null)
+        val fallback = if (prefs.getBoolean("pitch", true)) DisplayMode.ON_DEMAND else DisplayMode.OFF
+        mutableStateOf(DisplayMode.entries.firstOrNull { it.name == saved } ?: fallback)
+    }
     val book by produceState<PitchBook?>(null, rawId) {
         value = withContext(Dispatchers.IO) {
             context.resources.openRawResource(rawId).bufferedReader().use { PitchBook(it.readText()) }
         }
     }
-    val ui = remember(enabled,book) { PitchUi(book,enabled) {
-        enabled = it
-        prefs.edit().putBoolean("pitch",it).apply()
+    val ui = remember(mode,book) { PitchUi(book,mode) {
+        mode = it
+        prefs.edit().putString("pitchMode",it.name).apply()
     } }
     CompositionLocalProvider(LocalPitch provides ui, content = content)
 }
@@ -100,19 +117,87 @@ private fun Contour(pitch: Pitch, drop: Int, withGa: Boolean) {
     }
 }
 
+private object AboveWord : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize,
+        layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val left = anchorBounds.center.x - popupContentSize.width / 2
+        val top = anchorBounds.top - popupContentSize.height
+        return IntOffset(left.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
+            if (top >= 0) top else anchorBounds.bottom)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun PitchExample(word: Word, modifier: Modifier = Modifier) {
+fun PitchExample(word: Word, speak: (String) -> Unit, modifier: Modifier = Modifier) {
     val ui = LocalPitch.current
     val pitch = ui.book?.get(word)
-    if (!ui.enabled || pitch == null) {
+    if (ui.mode == DisplayMode.OFF || pitch == null) {
         Label(word.label,15,modifier=modifier)
         return
     }
+    var details by rememberSaveable(word.text, word.reading) { mutableStateOf(false) }
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    var preview by remember { mutableStateOf(false) }
+    LaunchedEffect(pressed) { if (!pressed) preview = false }
+    Column(modifier) {
+        Box {
+            Row(fill.heightIn(min = 48.dp).clip(round(12))
+                .background(if (pressed) Sky else Blue.copy(alpha = .075f))
+                .testTag("word-" + word.text)
+                .combinedClickable(interactionSource = interactions, indication = LocalIndication.current,
+                    role = Role.Button, onClickLabel = "발음 상세 보기",
+                    onLongClickLabel = "높낮이 미리보기", onLongClick = {
+                        if (pressed) preview = true else details = true
+                    }, onClick = { details = true })
+                .padding(start = 11.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Label(word.text,17,Blue,true,jp=true)
+                    Label(word.reading + " · " + word.gloss,14,Gray)
+                }
+                val tint = Blue
+                Canvas(Modifier.size(16.dp)) {
+                    val mid = Offset(size.width * .66f, center.y)
+                    drawLine(tint, Offset(size.width*.36f,size.height*.2f),mid,2.dp.toPx())
+                    drawLine(tint, mid, Offset(size.width*.36f,size.height*.8f),2.dp.toPx())
+                }
+            }
+            if (preview && pressed) Popup(popupPositionProvider = AboveWord) {
+                Surface(Modifier.testTag("pitch-preview").padding(8.dp),
+                    shape = round(16), color = CardSurface, shadowElevation = 6.dp) {
+                    Box(Modifier.padding(14.dp)) { Contour(pitch, pitch.drops.first(), false) }
+                }
+            }
+        }
+        if (ui.mode == DisplayMode.ALWAYS) PitchChart(word,pitch,false)
+    }
+    if (details) ModalBottomSheet(onDismissRequest = { details = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = CardSurface) {
+        Column(fill.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp), verticalArrangement = gap) {
+            Line {
+                Column(Modifier.weight(1f)) {
+                    Label(word.text,30,bold=true,jp=true)
+                    Label(word.gloss,16,Gray)
+                }
+                FilledTonalButton({ speak(word.reading) }) { Text("발음 듣기") }
+            }
+            Panel(Fog) { PitchChart(word,pitch,true) }
+            Label("점 하나가 한 박자예요. 선을 따라 높게 또는 낮게 읽어 보세요.",14,Gray)
+            TextButton({ details = false },Modifier.align(Alignment.End)) { Text("닫기") }
+        }
+    }
+}
+
+@Composable
+private fun PitchChart(word: Word, pitch: Pitch, explain: Boolean) {
     var index by rememberSaveable(word.text, word.reading) { mutableIntStateOf(0) }
     var showGa by rememberSaveable(word.text, word.reading) { mutableStateOf(false) }
     val drop = pitch.drops.getOrElse(index) { pitch.drops.first() }
-    Column(modifier.testTag("pitch-" + word.text),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-        Label(word.text + "  ·  " + word.gloss,16,bold=true)
+    Column(fill.testTag("pitch-" + word.text),verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Contour(pitch,drop,showGa)
         Row(fill.horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically) {
             val type = when (drop) {
@@ -129,6 +214,11 @@ fun PitchExample(word: Word, modifier: Modifier = Modifier) {
                 Text("다른 높이 ${index+1}/${pitch.drops.size}",fontSize=13.sp)
             }
         }
+        if (explain) Label(when {
+            drop == 0 -> "첫 박자 뒤로 높이가 내려가지 않아요."
+            drop == pitch.beats.size && pitch.noun -> "마지막 박자 뒤에서 낮아져요. が를 붙여 확인해 보세요."
+            else -> "${drop}번째 박자 뒤에서 낮아져요."
+        },15)
     }
 }
 
@@ -137,10 +227,17 @@ fun PitchSettings() {
     val ui = LocalPitch.current
     var show by rememberSaveable { mutableStateOf(false) }
     Panel {
-        Line {
-            Label("발음 높낮이 표시",17,bold=true,modifier=Modifier.weight(1f))
-            Switch(ui.enabled,ui.change,Modifier.semantics { contentDescription="발음 높낮이 표시" })
+        Label("발음 높낮이 표시",17,bold=true)
+        SingleChoiceSegmentedButtonRow(fill) {
+            DisplayMode.entries.forEachIndexed { i, option ->
+                SegmentedButton(selected=option == ui.mode,onClick={ ui.change(option) },
+                    icon = {}, shape=SegmentedButtonDefaults.itemShape(i,DisplayMode.entries.size)) {
+                    Text(option.title, fontSize=13.sp)
+                }
+            }
         }
+        if (ui.mode != DisplayMode.OFF)
+            Label("화살표가 있는 단어를 누르면 발음이 열려요. 꾹 누르면 잠깐 볼 수 있어요.",14,Gray)
         Label("사전에서 확인한 예시 단어에만 선을 그려요. 듣기 버튼의 기기 음성은 선과 다를 수 있어요.",14,Gray)
         TextButton({show=true},enabled=ui.book!=null) { Text("はし로 높낮이 비교하기") }
     }
