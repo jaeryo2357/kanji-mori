@@ -171,5 +171,52 @@ class QuizUiTest {
         } finally {
             file.delete()
         }
+
+        val study = checkNotNull(vm.state.value)
+        val book = study.catalog.roots
+        check(rootGuides.size == 50 && book.groups.size == 198 && book.parts.size == 73)
+        check(rootGuides.keys.all { book.groups.getValue(it).size >= 3 })
+        check(book.groups.values.sumOf { it.size } == 2136)
+        check(book.families.all { (g,f) -> f.kana in book.glyphs.getValue(g).onSounds })
+        val allIds = book.glyphs.keys.map { "r$it" } + book.parts.keys.map { "b$it" } + book.families.keys.map { "s$it" }
+        allIds.chunked(5).forEach { batch ->
+            val questions = book.questions("retry",batch.toSet(),11)
+            check(questions.size == batch.size)
+            questions.forEach { q ->
+                check(q.choices.toSet().size == 4 && q.answer in q.choices)
+                check(q.choices.count { option ->
+                    when (q.id.first()) {
+                        'r' -> book.glyphs.getValue(option).radical == q.clue
+                        's' -> book.families.getValue(q.answer).kana in book.glyphs.getValue(option).onSounds
+                        else -> book.parts.getValue(option) == book.parts.getValue(q.answer)
+                    }
+                } == 1)
+            }
+        }
+        val wrong = study.reduce(Intent.RootAnswer("b休","体"),day)
+        check("b休" in wrong.progress.rootMisses && wrong.session == study.session)
+        val right = wrong.reduce(Intent.RootAnswer("b休","休"),day)
+        check(right.progress.rootMisses.isEmpty() && "b休" in right.progress.rootWins)
+        val data = dev.kanjimori.data.StudyBackup.encode(right.progress)
+        check(dev.kanjimori.data.StudyBackup.read(data.inputStream(),study.catalog) == right.progress)
+        find("도감").performSemanticsAction(SemanticsActions.OnClick)
+        tap("부수 도감")
+        tap("한자 조합 퀴즈")
+        repeat(5) { n ->
+            find("이 조각을 합친 한자는?").assertExists()
+            compose.onAllNodes(hasTestTag("root-choice") and isEnabled()).onFirst()
+                .performSemanticsAction(SemanticsActions.OnClick)
+            tap(if(n==4) "결과 보기" else "다음 부수 문제")
+        }
+        find("부수 퀴즈 결과").assertExists()
+        tap("연습 마치기")
+        tap("같은 음독 찾기")
+        find("이 조각이 있고 아래 음독으로 읽는 한자는?").assertExists()
+        find("‹ 이전").performSemanticsAction(SemanticsActions.OnClick)
+        tap("사람 인")
+        tap("부수 찾기 · 5문제")
+        find("사전 부수가 다음과 같은 한자는?").assertExists()
+        find("닫기").performSemanticsAction(SemanticsActions.OnClick)
+        check(vm.state.value?.session == original.session)
     }
 }
