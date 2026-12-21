@@ -122,7 +122,8 @@ class DailyReceiver : BroadcastReceiver() {
 }
 
 @Composable
-internal fun DailyHeader(daily: Map<Long, Score>, day: Long) {
+internal fun DailyHeader(st: StudyState, day: Long) {
+    val daily = st.progress.daily
     val context = LocalContext.current
     val reminder = remember(context) { DailyReminder(context) }
     val days = remember(daily, day) { studyDays(daily, day) }
@@ -166,7 +167,7 @@ internal fun DailyHeader(daily: Map<Long, Score>, day: Long) {
             Text(if (enabled && granted) s(R.string.reminder_on, format(minutes)) else s(R.string.reminder_off))
         }
     }
-    TrophyHeader(daily, day, days)
+    TrophyHeader(st, day, days)
     if (show) AlertDialog(
         onDismissRequest = { show = false },
         title = { Text(s(R.string.reminder)) },
