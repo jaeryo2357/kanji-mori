@@ -162,6 +162,7 @@ class Catalog(val entries: List<Entry>) {
             }
             parts
         }
+    val roots by lazy { RootBook(entries) }
     val bank = entries.flatMap { it.questions() }.associateBy { it.id }
     init {
         require(entries.isNotEmpty() && entries.distinctBy { it.glyph }.size == entries.size)
@@ -277,12 +278,24 @@ sealed interface Intent {
     data class Visit(val entry: Entry) : Intent
     data class Tiles(val value: String, val position: Int) : Intent
     data class Submit(val question: Item, val choice: String, val position: Int) : Intent
+    data class RootAnswer(val id: String, val choice: String) : Intent
     data class Tab(val index: Int) : Intent
 }
 
 fun StudyState.reduce(event: Intent, day: Long): StudyState {
     val p = progress
     return when (event) {
+        is Intent.RootAnswer -> {
+            if (!catalog.roots.valid(event.id) || event.choice !in catalog.roots.glyphs) return this
+            val glyph = event.id.drop(1)
+            val ok = event.choice == glyph
+            copy(progress = p.copy(
+                rootWins = if (ok) p.rootWins + event.id else p.rootWins,
+                rootMisses = if (ok) p.rootMisses - event.id else p.rootMisses + event.id,
+                visits = p.visits + (glyph to day),
+                daily = p.daily + (day to (p.daily[day] ?: Score()).add(ok))
+            ))
+        }
         is Intent.Tab -> copy(tab = event.index)
         is Intent.Begin -> {
             if (event.items.isEmpty()) return this
