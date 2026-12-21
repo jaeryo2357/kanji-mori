@@ -18,11 +18,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kanjimori.designsystem.R
 
-@Composable fun Lesson(e:Entry,speak:(String)->Unit) {
+@Composable fun Lesson(e:Entry,speak:(String)->Unit, components: @Composable () -> Unit) {
     Label(e.glyph,96,jp=true)
     Label(e.meaning,23,bold=true)
     Badge(if (e.expanded) s(R.string.stroke_count,e.radical,e.f[10]) else s(R.string.radical,e.radical))
-    if (!e.expanded) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap) {
+    components()
+    if (!e.expanded && e.glyph !in compositions) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap) {
         e.parts.split(" + ").forEachIndexed { i,part ->
             if(i>0) Label("+",22,Gray)
             Label(part,if(part.length==1) 32 else 16,Ink,false,

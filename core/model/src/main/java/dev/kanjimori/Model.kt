@@ -93,6 +93,8 @@ data class Progress(
     val scores: Map<String, Score> = emptyMap(),
     val previous: Map<Int, List<String>> = emptyMap(),
     val variants: Map<String, Int> = emptyMap(),
+    val rootWins: Set<String> = emptySet(),
+    val rootMisses: Set<String> = emptySet(),
     val bestStreak: Int = 0
 )
 
