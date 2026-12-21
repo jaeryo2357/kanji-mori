@@ -43,7 +43,7 @@ import dev.kanjimori.designsystem.R
             HorizontalDivider(color=Fog)
             Label(s(R.string.examples),14,Blue,true)
             Line {
-                PitchExample(e.word(0,false), Modifier.weight(1f))
+                PitchExample(e.word(0,false), speak, Modifier.weight(1f))
                 IconButton({speak(e.f[5])}) { Icon(Icons.Default.PlayArrow,s(R.string.listen),tint=Blue) }
             }
             if (e.f[2].isNotBlank()) {
@@ -59,7 +59,7 @@ import dev.kanjimori.designsystem.R
             Badge(s(if(i==0) R.string.on_read else if(e.hasKun) R.string.kun_read else R.string.extra_read))
             Column(Modifier.weight(1f)) {
                 Label(e.readings[i],17,bold=true)
-                PitchExample(e.word(0,i==0))
+                PitchExample(e.word(0,i==0), speak)
             }
             IconButton({speak(e.f[idx+1])}) { Icon(Icons.Default.PlayArrow,s(R.string.listen),tint=Blue) }
         }
@@ -70,7 +70,7 @@ import dev.kanjimori.designsystem.R
         for (on in listOf(true, false)) {
             val word = e.word(variant, on)
             Row(fill, verticalAlignment = Alignment.CenterVertically) {
-                PitchExample(word, Modifier.weight(1f))
+                PitchExample(word, speak, Modifier.weight(1f))
                 IconButton({ speak(word.reading) }) {
                     Icon(Icons.Default.PlayArrow, s(R.string.listen), tint = Blue)
                 }
