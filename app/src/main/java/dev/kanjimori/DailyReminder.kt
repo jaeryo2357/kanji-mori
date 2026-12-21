@@ -1,5 +1,7 @@
 package dev.kanjimori
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import android.Manifest
 import android.app.*
 import android.content.BroadcastReceiver
@@ -153,7 +155,7 @@ internal fun DailyHeader(st: StudyState, day: Long) {
     Line {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
             Image(painterResource(R.drawable.kanji_mark), null,
-                Modifier.size(46.dp).clip(round(14)).background(Blue))
+                Modifier.size(46.dp).clip(round(14)).background(Color(0xFF315CE8)))
             Label(s(dev.kanjimori.designsystem.R.string.brand), 21, bold = true, modifier = Modifier.weight(1f))
         }
         TextButton({
@@ -168,6 +170,8 @@ internal fun DailyHeader(st: StudyState, day: Long) {
         }
     }
     TrophyHeader(st, day, days)
+    val clockTheme = if (Fog.luminance() < 0.5f) android.R.style.Theme_Material_Dialog_Alert
+        else android.R.style.Theme_Material_Light_Dialog_Alert
     if (show) AlertDialog(
         onDismissRequest = { show = false },
         title = { Text(s(R.string.reminder)) },
@@ -181,7 +185,7 @@ internal fun DailyHeader(st: StudyState, day: Long) {
                 Line {
                     Label(s(R.string.reminder_time), modifier = Modifier.weight(1f))
                     TextButton(enabled = on, onClick = {
-                        TimePickerDialog(context, { _, h, m -> draft = h * 60 + m },
+                        TimePickerDialog(context, clockTheme, { _, h, m -> draft = h * 60 + m },
                             draft / 60, draft % 60, DateFormat.is24HourFormat(context)).show()
                     }) { Text(format(draft)) }
                 }
