@@ -1,6 +1,10 @@
 package dev.kanjimori
 
 import androidx.compose.foundation.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.ui.res.stringResource
+import dev.kanjimori.designsystem.R
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.clip
@@ -133,7 +137,12 @@ fun PitchExample(word: Word, speak: (String) -> Unit, modifier: Modifier = Modif
     val ui = LocalPitch.current
     val pitch = ui.book?.get(word)
     if (ui.mode == DisplayMode.OFF || pitch == null) {
-        Label(word.label,15,modifier=modifier)
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Label(word.label,15,modifier=Modifier.weight(1f))
+            IconButton({ speak(word.reading) }) {
+                Icon(Icons.Default.PlayArrow, word.text + " " + stringResource(R.string.listen), tint=Blue)
+            }
+        }
         return
     }
     var details by rememberSaveable(word.text, word.reading) { mutableStateOf(false) }

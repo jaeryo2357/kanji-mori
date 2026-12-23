@@ -18,6 +18,37 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kanjimori.designsystem.R
 
+// The dots mark okurigana and hyphens mark bound forms. Neither is pronounced.
+fun readingKana(reading: String) = reading.filterNot { it == '.' || it == '-' || it == '—' }
+    .map { if (it in 'ァ'..'ヶ') it - 96 else it }.joinToString("")
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReadingRow(e: Entry, on: Boolean, speak: (String) -> Unit) {
+    val title = s(if (on) R.string.on_read else R.string.kun_read)
+    val listen = s(R.string.listen)
+    val readings = (if (on) e.f[3] else e.f[7]).split('、')
+        .map { it to readingKana(it) }.filter { it.second.isNotBlank() }
+    Row(fill, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
+        Badge(title)
+        if (readings.isEmpty()) Label("—", 17, Gray)
+        else FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            readings.forEach { (raw, kana) ->
+                TextButton(onClick = { speak(kana) },
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    modifier = Modifier.heightIn(min = 48.dp).semantics {
+                        contentDescription = "$title $kana $listen"
+                    }) {
+                    Label(if (on) "$raw ($kana)" else raw, 17, Ink, true,
+                        Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp), tint = Blue)
+                }
+            }
+        }
+    }
+}
+
 @Composable fun Lesson(e:Entry,speak:(String)->Unit, components: @Composable () -> Unit) {
     Label(e.glyph,96,jp=true)
     Label(e.meaning,23,bold=true)
@@ -36,16 +67,11 @@ import dev.kanjimori.designsystem.R
     }
     if (e.expanded) {
         Panel {
-            Label(s(R.string.on_read),14,Blue,true)
-            Label(if (e.f[3] == "—") "—" else e.readings[0],17)
-            Label(s(R.string.kun_read),14,Blue,true)
-            Label(e.f[7],17)
+            ReadingRow(e, true, speak)
+            ReadingRow(e, false, speak)
             HorizontalDivider(color=Fog)
             Label(s(R.string.examples),14,Blue,true)
-            Line {
-                PitchExample(e.word(0,false), speak, Modifier.weight(1f))
-                IconButton({speak(e.f[5])}) { Icon(Icons.Default.PlayArrow,s(R.string.listen),tint=Blue) }
-            }
+            PitchExample(e.word(0,false), speak, fill)
             if (e.f[2].isNotBlank()) {
                 Label(s(R.string.more_readings),14,Blue,true)
                 Label(e.f[2],15)
@@ -54,27 +80,16 @@ import dev.kanjimori.designsystem.R
         return
     }
     repeat(2) { i ->
-        val idx=4+4*i
-        Row(fill,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap) {
-            Badge(s(if(i==0) R.string.on_read else if(e.hasKun) R.string.kun_read else R.string.extra_read))
-            Column(Modifier.weight(1f)) {
-                Label(e.readings[i],17,bold=true)
-                PitchExample(e.word(0,i==0), speak)
-            }
-            IconButton({speak(e.f[idx+1])}) { Icon(Icons.Default.PlayArrow,s(R.string.listen),tint=Blue) }
-        }
+        if (i == 0 || e.hasKun) ReadingRow(e, i == 0, speak)
+        else Label(s(R.string.extra_read),14,Blue,true)
+        PitchExample(e.word(0,i==0), speak, fill)
         HorizontalDivider(color=Fog)
     }
     Label(s(R.string.more_words), 16, bold = true, modifier = fill)
     for (variant in 1 until e.variantCount) {
         for (on in listOf(true, false)) {
             val word = e.word(variant, on)
-            Row(fill, verticalAlignment = Alignment.CenterVertically) {
-                PitchExample(word, speak, Modifier.weight(1f))
-                IconButton({ speak(word.reading) }) {
-                    Icon(Icons.Default.PlayArrow, s(R.string.listen), tint = Blue)
-                }
-            }
+            PitchExample(word, speak, fill)
         }
     }
 }
