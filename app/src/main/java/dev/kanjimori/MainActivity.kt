@@ -88,12 +88,14 @@ class MainActivity : ComponentActivity() {
                     }
                 } else if (state == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                } else App(requireNotNull(state), model, appearance, { selected ->
-                    appearance = selected
-                    settings.edit().putString("theme", selected.name).apply()
-                }) { word ->
-                    if (!ready || voice?.speak(word,TextToSpeech.QUEUE_FLUSH,null,word) != TextToSpeech.SUCCESS)
-                        Toast.makeText(this,R.string.tts_missing,Toast.LENGTH_LONG).show()
+                } else PitchScope(dev.kanjimori.R.raw.pitches) {
+                    App(requireNotNull(state), model, appearance, { selected ->
+                        appearance = selected
+                        settings.edit().putString("theme", selected.name).apply()
+                    }) { word ->
+                        if (!ready || voice?.speak(word,TextToSpeech.QUEUE_FLUSH,null,word) != TextToSpeech.SUCCESS)
+                            Toast.makeText(this,R.string.tts_missing,Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }
@@ -246,6 +248,7 @@ private fun App(current: StudyState, model: StudyViewModel, appearance: Appearan
                                         }
                                         3 -> {
                                             AppearancePanel(selectedTheme, changeAppearance)
+                                            PitchSettings()
                                             StatisticsScreen(st, day, ::mistakes)
                                             BackupPanel(model, st.progress)
                                         }

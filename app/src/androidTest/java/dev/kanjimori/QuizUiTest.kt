@@ -86,6 +86,59 @@ class QuizUiTest {
         checkIcons(systemDark)
         find("홈").performSemanticsAction(SemanticsActions.OnClick)
         find("첫 퀴즈에 도전해 봐요").assertExists()
+        val bookPitch = context.resources.openRawResource(R.raw.pitches).bufferedReader().use { PitchBook(it.readText()) }
+        check(morae("きゅうじつ") == listOf("きゅ","う","じ","つ"))
+        check(morae("がっこう") == listOf("が","っ","こ","う"))
+        check(morae("しんぶん") == listOf("し","ん","ぶ","ん"))
+        check(morae("コーヒー").size == 4)
+        check(bookPitch[Word("橋","きょう","")] == null)
+        listOf("箸" to "HLL", "橋" to "LHL", "端" to "LHH").forEach { (g, expected) ->
+            val pitch = checkNotNull(bookPitch[Word(g,"はし","")])
+            check(pitch.heights(pitch.drops.first(),true).joinToString("") { if(it) "H" else "L" } == expected)
+        }
+        fun capturePitch(name: String) {
+            compose.waitForIdle()
+            if (androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("preview") == "true") {
+                device.uiAutomation.waitForIdle(400, 5000)
+                val image = checkNotNull(device.uiAutomation.takeScreenshot())
+                context.openFileOutput(name, 0).use { image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
+                image.recycle()
+            }
+        }
+        find("기록").performSemanticsAction(SemanticsActions.OnClick)
+        tap("はし로 높낮이 비교하기")
+        find("같은 はし, 다른 높낮이").assertExists()
+        find("단어만").performSemanticsAction(SemanticsActions.OnClick)
+        find("다리와 끝은 단어만 읽으면 둘 다 낮게 시작해 높게 끝나요.").assertExists()
+        find("닫기").performSemanticsAction(SemanticsActions.OnClick)
+        find("필요할 때").assertIsSelected()
+        tap("항상")
+        find("항상").assertIsSelected()
+        tap("끄기")
+        compose.activityRule.scenario.recreate()
+        find("발음 높낮이 표시").assertExists()
+        find("끄기").assertIsSelected()
+        tap("필요할 때")
+        find("홈").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("오늘의 학습 시작하기", substring=true).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        find("쉴 휴").assertExists()
+        val holiday = compose.onNodeWithTag("word-休日")
+        holiday.performScrollTo().assertHasClickAction()
+        compose.onNodeWithTag("pitch-休日").assertDoesNotExist()
+        capturePitch("lesson.png")
+        holiday.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(900)
+        compose.onNodeWithTag("pitch-preview").assertExists()
+        holiday.performTouchInput { up() }
+        compose.onNodeWithTag("pitch-preview").assertDoesNotExist()
+        compose.onNodeWithText("발음 듣기").assertDoesNotExist()
+        holiday.performClick()
+        find("발음 듣기").assertExists()
+        tap("+ が")
+        find("단어만").assertExists()
+        capturePitch("pitch.png")
+        find("닫기").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithContentDescription("닫기").performSemanticsAction(SemanticsActions.OnClick)
         val reminders = DailyReminder(context)
         check(!reminders.enabled)
         if (android.os.Build.VERSION.SDK_INT >= 33) {
