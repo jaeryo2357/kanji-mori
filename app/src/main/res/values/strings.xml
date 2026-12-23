@@ -1,4 +1,21 @@
 <resources>
+    <string name="voice_title">발음 설정</string>
+    <string name="voice_edit">조절하기</string>
+    <string name="voice_summary">%1$d%% · %2$.1f배 · %3$s</string>
+    <string name="voice_volume">발음 음량</string>
+    <string name="voice_percent">%1$d%%</string>
+    <string name="voice_speed">발음 속도</string>
+    <string name="voice_rate">%1$.1f배</string>
+    <string name="voice_music">발음 중 다른 앱 소리</string>
+    <string name="music_mix">그대로 재생</string>
+    <string name="music_duck">잠깐 줄이기</string>
+    <string name="music_pause">일시 정지 요청</string>
+    <string name="voice_note">기기의 미디어 음량을 기준으로 조절해요. 음악 앱에 따라 반응이 다를 수 있어요.</string>
+    <string name="voice_preview">미리 듣기 · きゅう、きゅうじつ</string>
+    <string name="voice_reset">기본값</string>
+    <string name="voice_done">완료</string>
+    <string name="voice_busy">다른 소리가 재생 중이에요. 잠시 후 다시 시도해 주세요.</string>
+    <string name="voice_muted" formatted="false">발음 음량이 0%예요. 기록 탭에서 조절해 주세요.</string>
     <string name="appearance">화면 테마</string>
     <string-array name="appearance_modes">
         <item>시스템</item>
