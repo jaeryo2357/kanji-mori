@@ -1,6 +1,11 @@
 package dev.kanjimori
 
 import androidx.compose.ui.test.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
@@ -310,5 +315,40 @@ class QuizUiTest {
         find("사전 부수가 다음과 같은 한자는?").assertExists()
         find("닫기").performSemanticsAction(SemanticsActions.OnClick)
         check(vm.state.value?.session == original.session)
+    }
+}
+
+class ReadingAudioTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun playOnlyTheSelectedReading() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val entries = context.resources.openRawResource(R.raw.lessons).bufferedReader().useLines { lines ->
+            lines.filter { it.isNotBlank() }.map { Entry(it.split('|')) }.associateBy { it.glyph }
+        }
+        val current = androidx.compose.runtime.mutableStateOf(entries.getValue("休"))
+        val heard = mutableListOf<String>()
+        compose.setContent {
+            KanjiTheme(false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Lesson(current.value, { heard.add(it) }) {}
+                }
+            }
+        }
+        fun play(label: String, expected: String) {
+            compose.onNodeWithContentDescription("$label 발음 듣기").performScrollTo().performClick()
+            compose.runOnIdle { check(heard.single() == expected) { heard.toString() }; heard.clear() }
+        }
+        play("음독 きゅう", "きゅう")
+        play("훈독 やすむ", "やすむ")
+        play("休日", "きゅうじつ")
+        compose.runOnIdle { current.value = entries.getValue("会") }
+        play("음독 かい", "かい")
+        play("음독 え", "え")
+        play("훈독 あう", "あう")
+        compose.runOnIdle { current.value = entries.getValue("百") }
+        compose.onAllNodesWithContentDescription("훈독 ", substring = true).assertCountEquals(0)
+        check(readingKana("-ど.まり") == "どまり")
+        check(readingKana("—").isEmpty())
     }
 }
