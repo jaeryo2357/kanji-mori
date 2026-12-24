@@ -111,6 +111,29 @@ class QuizUiTest {
             }
         }
         find("기록").performSemanticsAction(SemanticsActions.OnClick)
+        tap("조절하기")
+        find("잠깐 줄이기").assertIsSelected()
+        fun adjust(title: String, value: Float) {
+            compose.onNodeWithContentDescription(title).performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
+        }
+        adjust("발음 음량", 70f)
+        adjust("발음 속도", 8f)
+        tap("일시 정지 요청")
+        compose.activityRule.scenario.recreate()
+        find("일시 정지 요청").assertIsSelected()
+        find("70%").assertExists()
+        find("0.8배").assertExists()
+        capturePitch("pitch.png")
+        tap("그대로 재생")
+        find("그대로 재생").assertIsSelected()
+        adjust("발음 음량", 0f)
+        find("미리 듣기 · きゅう、きゅうじつ").assertIsNotEnabled()
+        find("기본값").performClick()
+        find("잠깐 줄이기").assertIsSelected()
+        find("100%").assertExists()
+        find("1.0배").assertExists()
+        find("미리 듣기 · きゅう、きゅうじつ").assertIsEnabled()
+        find("완료").performClick()
         tap("はし로 높낮이 비교하기")
         find("같은 はし, 다른 높낮이").assertExists()
         find("단어만").performSemanticsAction(SemanticsActions.OnClick)
@@ -141,7 +164,6 @@ class QuizUiTest {
         find("발음 듣기").assertExists()
         tap("+ が")
         find("단어만").assertExists()
-        capturePitch("pitch.png")
         find("닫기").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithContentDescription("닫기").performSemanticsAction(SemanticsActions.OnClick)
         val reminders = DailyReminder(context)

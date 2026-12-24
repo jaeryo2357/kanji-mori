@@ -7,8 +7,6 @@ import android.view.Window
 import android.content.res.Configuration
 import androidx.activity.SystemBarStyle
 import androidx.core.view.WindowCompat
-import android.speech.tts.TextToSpeech
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -29,7 +27,6 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
-import java.util.Locale
 import kotlinx.coroutines.delay
 import androidx.activity.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,8 +54,7 @@ internal fun Window.syncBarIcons(dark: Boolean) {
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    private var voice: TextToSpeech? = null
-    private var ready = false
+    private lateinit var player: Pronunciation
     override fun onCreate(savedInstanceState: Bundle?) {
         val settings = getSharedPreferences("appearance", MODE_PRIVATE)
         val saved = settings.getString("theme", null)
@@ -72,9 +68,7 @@ class MainActivity : ComponentActivity() {
             android.graphics.Color.TRANSPARENT) { darkAtLaunch }
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         val model by viewModels<StudyViewModel>()
-        voice = TextToSpeech(this) { status ->
-            ready = status == TextToSpeech.SUCCESS && (voice?.setLanguage(Locale.JAPAN) ?: -1) >= 0
-        }
+        player = Pronunciation(this)
         setContent {
             var appearance by remember { mutableStateOf(initial) }
             val dark = appearance.dark(isSystemInDarkTheme())
@@ -92,16 +86,17 @@ class MainActivity : ComponentActivity() {
                     App(requireNotNull(state), model, appearance, { selected ->
                         appearance = selected
                         settings.edit().putString("theme", selected.name).apply()
-                    }) { word ->
-                        if (!ready || voice?.speak(word,TextToSpeech.QUEUE_FLUSH,null,word) != TextToSpeech.SUCCESS)
-                            Toast.makeText(this,R.string.tts_missing,Toast.LENGTH_LONG).show()
-                    }
+                    }, player)
                 }
             }
         }
     }
+    override fun onStop() {
+        player.stop()
+        super.onStop()
+    }
     override fun onDestroy() {
-        voice?.shutdown()
+        player.close()
         super.onDestroy()
     }
 }
@@ -109,7 +104,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun App(current: StudyState, model: StudyViewModel, appearance: Appearance,
-                changeAppearance: (Appearance) -> Unit, speak: (String) -> Unit) {
+                changeAppearance: (Appearance) -> Unit, player: Pronunciation) {
+    val speak = player::speak
     val send = model::send
     // Retained NavEntry content must read the latest committed state.
     val st by rememberUpdatedState(current)
@@ -248,6 +244,7 @@ private fun App(current: StudyState, model: StudyViewModel, appearance: Appearan
                                         }
                                         3 -> {
                                             AppearancePanel(selectedTheme, changeAppearance)
+                                            VoicePanel(player)
                                             PitchSettings()
                                             StatisticsScreen(st, day, ::mistakes)
                                             BackupPanel(model, st.progress)
