@@ -138,7 +138,8 @@ internal fun RootExplorer(st: StudyState, initial: String, send: (Intent) -> Uni
         when {
             mode.isNotEmpty() -> mode = ""
             glyph.isNotEmpty() -> glyph = ""
-            root.isNotEmpty() -> root = ""
+            // Only pop to the list if it was the entry point.
+            initial.isEmpty() && root.isNotEmpty() -> root = ""
             else -> close()
         }
     }
