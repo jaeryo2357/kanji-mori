@@ -11,6 +11,17 @@ data class Entry(val f: List<String>) {
     val radical get() = if (expanded) f[9] else originalRadicals[glyph].orEmpty()
     val onSounds get() = kana.split('、').map { it.trim('-') }
     val focus get() = if (expanded) f[4].replace(glyph, "□") else ""
+    // Extra vocabulary is stored as 表記（よみ） 한국어 뜻, separated by spaced middle dots.
+    val additionalWords: List<Word> get() {
+        if (!expanded || f[2].isBlank()) return emptyList()
+        return f[2].split(" · ").map { example ->
+            Word(
+                example.substringBefore('（'),
+                example.substringAfter('（').substringBefore('）'),
+                example.substringAfter('）', "").trim()
+            )
+        }
+    }
     val clue get() = if (expanded) f[6] + " · " + f[5] else ""
 
 
