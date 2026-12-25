@@ -46,7 +46,7 @@ import dev.kanjimori.designsystem.R
 @Composable
 fun ColumnScope.HomeScreen(st: StudyState, day: Long, resume: () -> Unit,
     open: (Int) -> Unit, review: () -> Unit, skip: () -> Unit, tab: (Int) -> Unit,
-    detail: (Entry) -> Unit, header: @Composable () -> Unit) {
+    detail: (Entry) -> Unit, header: @Composable () -> Unit, achievements: @Composable () -> Unit) {
     val titles = stringArrayResource(R.array.courses)
     val active = st.active
     val group = st.groups[active]
@@ -62,6 +62,7 @@ fun ColumnScope.HomeScreen(st: StudyState, day: Long, resume: () -> Unit,
         TextButton({tab(3)}) {Text(s(R.string.details))}
     }
     Today(st,day)
+    achievements()
     Line {
         Label(s(R.string.kanji),20,bold=true)
         TextButton({tab(2)}) {Text(s(R.string.book))}
@@ -77,5 +78,5 @@ fun ColumnScope.HomeScreen(st: StudyState, day: Long, resume: () -> Unit,
             }
         }
     }
-    Action(s(R.string.skip),Sky,Blue){skip()}
+    TextButton(onClick = skip) { Text(s(R.string.skip)) }
 }
