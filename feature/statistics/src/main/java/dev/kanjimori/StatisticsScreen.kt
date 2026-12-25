@@ -12,10 +12,10 @@ import androidx.compose.ui.semantics.*
 import dev.kanjimori.designsystem.R
 
 @Composable
-fun ColumnScope.StatisticsScreen(st: StudyState, day: Long, review: () -> Unit) {
+fun ColumnScope.StatisticsScreen(st: StudyState, day: Long, review: () -> Unit, header: @Composable () -> Unit) {
     val types = stringArrayResource(R.array.types)
     val misses = st.misses
-    Label(s(R.string.stats),26,bold=true,modifier=fill)
+    header()
     Label(s(R.string.today),18,bold=true,modifier=fill)
     Today(st,day)
     Panel {
