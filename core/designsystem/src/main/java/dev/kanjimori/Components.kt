@@ -149,7 +149,7 @@ fun ListenButton(reading: String, description: String, speak: (String) -> Unit, 
     }
     if (label == null) {
         IconButton(play, target.width(48.dp)) {
-            Box(Modifier.size(34.dp).background(background, round(17)), contentAlignment = center) {
+            Box(Modifier.size(34.dp).background(background, round(17)), contentAlignment = Alignment.Center) {
                 SpeakerGlyph(tint, playing, Modifier.size(21.dp))
             }
         }
