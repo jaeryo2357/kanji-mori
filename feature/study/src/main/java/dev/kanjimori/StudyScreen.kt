@@ -72,14 +72,10 @@ private fun ReadingRow(e: Entry, on: Boolean, speak: (String) -> Unit) {
             HorizontalDivider(color=Fog)
             Label(s(R.string.examples),14,Blue,true)
             PitchExample(e.word(0,false), speak, fill)
-            if (e.f[2].isNotBlank()) {
+            val additional = remember(e) { e.additionalWords }
+            if (additional.isNotEmpty()) {
                 Label(s(R.string.more_readings),14,Blue,true)
-                e.f[2].split(" · ").forEach { example ->
-                    val spelling = example.substringBefore('（')
-                    val reading = example.substringAfter('（', "").removeSuffix("）")
-                    if (reading.isNotBlank()) PitchExample(Word(spelling,reading,""), speak, fill)
-                    else Label(example,15)
-                }
+                additional.forEach { word -> PitchExample(word, speak, fill) }
             }
         }
         return
