@@ -408,6 +408,9 @@ class ReadingAudioTest {
         play("無くなる","なくなる")
         play("無理","むり")
         play("無し","なし")
+        listOf("なくなる · 없어지다", "むり · 무리·불가능", "なし · 없음").forEach {
+            compose.onNodeWithText(it).assertExists()
+        }
         capture("lesson.png")
         val who = entries.getValue("誰")
         val glyph = Item(who, Kind.Glyph)
@@ -425,9 +428,9 @@ class ReadingAudioTest {
         compose.runOnIdle { check(heard.single() == "だれ") }
         var extras = 0
         entries.values.forEach { e ->
-            if (e.expanded && e.f[2].isNotBlank()) e.f[2].split(" · ").forEach {
-                check(it.substringBefore('（').contains(e.glyph) && it.endsWith("）"))
-                check(it.substringAfter('（',"").dropLast(1).isNotEmpty())
+            e.additionalWords.forEach { word ->
+                check(e.glyph in word.text && word.reading.isNotBlank()) { word }
+                check(word.gloss.any { it in '가'..'힣' }) { word }
                 extras++
             }
             e.kinds.forEach { kind ->
