@@ -150,6 +150,22 @@ class QuizUiTest {
         find("홈").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("오늘의 학습 시작하기", substring=true).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         find("쉴 휴").assertExists()
+        // A direct link must dismiss the explorer in one step, including after recreation.
+        fun openRadical() {
+            compose.onNodeWithText("사람 인  ›", substring = true)
+                .performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            find("부수 찾기 · 5문제").assertExists()
+        }
+        openRadical()
+        compose.waitForIdle()
+        device.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(5000) { compose.onAllNodesWithText("부수 도감").fetchSemanticsNodes().isEmpty() }
+        find("쉴 휴").assertExists()
+        openRadical()
+        compose.activityRule.scenario.recreate()
+        find("‹ 이전").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("부수 도감").assertDoesNotExist()
+        find("쉴 휴").assertExists()
         val holiday = compose.onNodeWithTag("word-休日")
         holiday.performScrollTo().assertHasClickAction()
         compose.onNodeWithTag("pitch-休日").assertDoesNotExist()
@@ -332,6 +348,10 @@ class QuizUiTest {
         tap("같은 음독 찾기")
         find("이 조각이 있고 아래 음독으로 읽는 한자는?").assertExists()
         find("‹ 이전").performSemanticsAction(SemanticsActions.OnClick)
+        tap("사람 인")
+        find("부수 찾기 · 5문제").assertExists()
+        find("‹ 이전").performSemanticsAction(SemanticsActions.OnClick)
+        find("한자 조합 퀴즈").assertExists()
         tap("사람 인")
         tap("부수 찾기 · 5문제")
         find("사전 부수가 다음과 같은 한자는?").assertExists()
