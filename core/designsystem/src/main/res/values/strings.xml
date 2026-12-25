@@ -120,4 +120,11 @@
 <string name="backup_restore_error">복원하지 못했어요. 저장 공간을 확인하고 다시 시도해 주세요.</string>
 <string name="backup_saved">백업 파일을 저장했어요.</string>
 <string name="backup_restored">학습 기록을 복원했어요.</string>
+    <string name="ui_settings">설정</string>
+    <string name="ui_playing">재생 중</string>
+    <string name="ui_expand">펼치기</string>
+    <string name="ui_fold">접기</string>
+    <string name="ui_roots">부수 도감</string>
+    <string name="ui_practice">연습 모드</string>
+    <string name="ui_lessons">한자 학습</string>
 </resources>
