@@ -1,8 +1,6 @@
 package dev.kanjimori
 
 import androidx.compose.foundation.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.ui.res.stringResource
 import dev.kanjimori.designsystem.R
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -137,15 +135,13 @@ fun PitchExample(word: Word, speak: (String) -> Unit, modifier: Modifier = Modif
     val ui = LocalPitch.current
     val pitch = ui.book?.get(word)?.takeUnless { ui.mode == DisplayMode.OFF }
     Column(modifier) {
-        Row(fill.clip(round(14)).background(Blue.copy(alpha = .07f)),
+        Row(fill.heightIn(min = 62.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 if (pitch == null) WordTitle(word)
                 else PitchLink(word,pitch,speak)
             }
-            IconButton({ speak(word.reading) }) {
-                Icon(Icons.Default.PlayArrow, word.text + " " + stringResource(R.string.listen), tint=Blue)
-            }
+            ListenButton(word.reading, word.text + " " + stringResource(R.string.listen), speak)
         }
         if (pitch != null && ui.mode == DisplayMode.ALWAYS) PitchChart(word,pitch,false)
     }
@@ -153,8 +149,8 @@ fun PitchExample(word: Word, speak: (String) -> Unit, modifier: Modifier = Modif
 
 @Composable
 private fun WordTitle(word: Word, modifier: Modifier = Modifier) {
-    Column(modifier.padding(start=12.dp,top=8.dp,bottom=8.dp)) {
-        Label(word.text,17,Ink,true,jp=true)
+    Column(modifier.padding(vertical=6.dp)) {
+        Label(word.text,20,Ink,true,jp=true)
         Label(listOf(word.reading,word.gloss).filter { it.isNotBlank() }.joinToString(" · "),14,Gray)
     }
 }
@@ -203,7 +199,7 @@ private fun PitchLink(word: Word, pitch: Pitch, speak: (String) -> Unit) {
                     Label(word.text,30,bold=true,jp=true)
                     if (word.gloss.isNotBlank()) Label(word.gloss,16,Gray)
                 }
-                FilledTonalButton({ speak(word.reading) }) { Text("발음 듣기") }
+                ListenButton(word.reading, word.text + " " + stringResource(R.string.listen), speak, stringResource(R.string.listen))
             }
             Panel(Fog) { PitchChart(word,pitch,true) }
             Label("점 하나가 한 박자예요. 선을 따라 높게 또는 낮게 읽어 보세요.",14,Gray)

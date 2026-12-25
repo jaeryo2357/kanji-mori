@@ -83,10 +83,12 @@ class MainActivity : ComponentActivity() {
                 } else if (state == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 } else PitchScope(dev.kanjimori.R.raw.pitches) {
-                    App(requireNotNull(state), model, appearance, { selected ->
-                        appearance = selected
-                        settings.edit().putString("theme", selected.name).apply()
-                    }, player)
+                    CompositionLocalProvider(LocalPlayback provides player.indicator) {
+                        App(requireNotNull(state), model, appearance, { selected ->
+                            appearance = selected
+                            settings.edit().putString("theme", selected.name).apply()
+                        }, player)
+                    }
                 }
             }
         }
@@ -122,6 +124,7 @@ private fun App(current: StudyState, model: StudyViewModel, appearance: Appearan
     var day by remember { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val reminder = remember(context) { DailyReminder(context) }
+    val days = remember(st.progress.daily, day) { studyDays(st.progress.daily, day) }
     val studiedToday = (st.progress.daily[day]?.total ?: 0) > 0
     LaunchedEffect(day, studiedToday) { reminder.updateStudy(day, studiedToday) }
     LaunchedEffect(reminder) { if (reminder.enabled) reminder.schedule() }
@@ -192,6 +195,31 @@ private fun App(current: StudyState, model: StudyViewModel, appearance: Appearan
                         colors=NavigationBarItemDefaults.colors(selectedIconColor=Blue,selectedTextColor=Blue,
                             indicatorColor=Sky,unselectedIconColor=Gray,unselectedTextColor=Gray))
                 }
+            } else if (page == "lesson") {
+                val last = index == st.groups[unit].lastIndex
+                val shown = index
+                FixedAction {
+                    Action(s(if (last) R.string.quiz else R.string.next_entry), enabled = starting == null) {
+                        if (page == "lesson" && index == shown) {
+                            if (last) startCourse(unit) else index++
+                        }
+                    }
+                }
+            } else if (page == "quiz" && cursor in st.answers.indices &&
+                cursor in st.queue.indices && st.session.marathon?.ended != true) {
+                val pos = cursor
+                val seed = st.session.seed
+                val run = st.session.marathon
+                val correct = st.queue[pos].answer == st.answers[pos]
+                FixedAction {
+                    Action(s(if (run == null && pos == st.queue.lastIndex) R.string.results else R.string.next),
+                        if (correct) Green else Red,
+                        if (correct) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onError) {
+                        if (page == "quiz" && cursor == pos && st.session.seed == seed && pos in st.answers.indices) {
+                            if (run == null) cursor = pos + 1 else send(Intent.More(seed))
+                        }
+                    }
+                }
             }
         }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).imePadding(),contentAlignment=Alignment.TopCenter) {
@@ -213,7 +241,7 @@ private fun App(current: StudyState, model: StudyViewModel, appearance: Appearan
                             Column(Modifier.widthIn(max=600.dp).fillMaxWidth().verticalScroll(state)
                                 .padding(horizontal=20.dp,vertical=16.dp),
                                 horizontalAlignment=center,verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                                if(route != "tabs" && !finished) Line {
+                                if(route != "tabs" && route != "settings" && !finished) Line {
                                     IconButton({back()}) { Icon(Icons.Default.ArrowBack,s(R.string.back)) }
                                     when(page) {
                                         "quiz" -> {
@@ -235,21 +263,37 @@ private fun App(current: StudyState, model: StudyViewModel, appearance: Appearan
                                     "tabs" -> when(st.tab) {
                                         0 -> HomeScreen(st, day, ::resume, ::open,
                                             { ask { start(st.due(day)) } },
-                                            { ask { startCourse(st.active) } }, ::select, ::detail) { DailyHeader(st, day) }
+                                            { ask { startCourse(st.active) } }, ::select, ::detail, { DailyHeader() }) { TrophyHeader(st, day, days) }
                                         1 -> StudyScreen(st, ::resume, ::mistakes,
                                             { ask { start(listOf(st.endlessQuestion()), endless = true) } }, { items -> ask { start(items) } }) { ask { open(it) } }
                                         2 -> {
-                                            RootLink(st,null) { explorer=it }
+                                            Row(fill, horizontalArrangement = gap) {
+                                                FilterChip(explorer == null, { explorer = null }, { Text(s(R.string.dictionary)) })
+                                                FilterChip(explorer != null, { explorer = "" }, { Text(s(R.string.ui_roots)) })
+                                            }
                                             DictionaryScreen(st, ::detail)
                                         }
                                         3 -> {
-                                            AppearancePanel(selectedTheme, changeAppearance)
-                                            VoicePanel(player)
-                                            PitchSettings()
-                                            StatisticsScreen(st, day, ::mistakes)
+                                            StatisticsScreen(st, day, ::mistakes) {
+                                                Line {
+                                                    Label(s(R.string.stats),26,bold=true,modifier=Modifier.weight(1f))
+                                                    IconButton({ page="settings" }) {
+                                                        Icon(Icons.Default.Settings,s(R.string.ui_settings),tint=Ink)
+                                                    }
+                                                }
+                                                TrophyHeader(st, day, days)
+                                            }
                                             BackupPanel(model, st.progress)
                                         }
-                                        else -> Unit
+                                    }
+                                    "settings" -> {
+                                        Row(fill, verticalAlignment=Alignment.CenterVertically, horizontalArrangement=gap) {
+                                            IconButton({ back() }) { Icon(Icons.Default.ArrowBack,s(R.string.back)) }
+                                            Label(s(R.string.ui_settings),22,bold=true)
+                                        }
+                                        AppearancePanel(selectedTheme, changeAppearance)
+                                        VoicePanel(player)
+                                        PitchSettings()
                                     }
                                     "lesson" -> {
                                         val list=st.groups[unit]
@@ -257,9 +301,6 @@ private fun App(current: StudyState, model: StudyViewModel, appearance: Appearan
                                         LaunchedEffect(e) { send(Intent.Visit(e)) }
                                         Meter((index+1f)/list.size)
                                         Lesson(e,speak) { RootLink(st,e) { explorer=it } }
-                                        Action(s(if(index==list.lastIndex) R.string.quiz else R.string.next_entry)) {
-                                            if(index==list.lastIndex) startCourse(unit) else index++
-                                        }
                                         if(index<list.lastIndex) TextButton({startCourse(unit)}){Text(s(R.string.quiz_only))}
                                     }
                                     "detail" -> {
@@ -297,11 +338,7 @@ private fun App(current: StudyState, model: StudyViewModel, appearance: Appearan
                                         }
                                         Quiz(snapshot, { if (isCurrent()) send(Intent.Tiles(it, pos)) },
                                             queue, pos, answers, speak,
-                                            { if (isCurrent()) send(Intent.Submit(question, it, pos)) }) {
-                                            if (isCurrent() && pos in answers.indices) {
-                                                if (run == null) cursor = pos + 1 else send(Intent.More(seed))
-                                            }
-                                        }
+                                            { if (isCurrent()) send(Intent.Submit(question, it, pos)) })
                                     }
                                     else -> Unit
                                 }
@@ -310,6 +347,18 @@ private fun App(current: StudyState, model: StudyViewModel, appearance: Appearan
                     }
                 }
             )
+        }
+    }
+}
+
+@Composable
+private fun FixedAction(content: @Composable () -> Unit) {
+    Surface(color = CardSurface, shadowElevation = 3.dp) {
+        Box(fill.windowInsetsPadding(WindowInsets.safeDrawing.only(
+            WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)), contentAlignment = Alignment.Center) {
+            Box(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+                content()
+            }
         }
     }
 }

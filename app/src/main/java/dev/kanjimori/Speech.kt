@@ -52,12 +52,16 @@ internal class Pronunciation(context: Context) {
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     private var focus: AudioFocusRequest? = null
     private var sequence = 0L
+    val indicator = PlaybackIndicator()
+    private var source: Any? = null
     private var active: String? = null
     private var ready = false
     private var closed = false
     private val timeout = Runnable { stop() }
     private val listener = object : UtteranceProgressListener() {
-        override fun onStart(id: String) = Unit
+        override fun onStart(id: String) {
+            main.post { if (active == id) indicator.active = source }
+        }
         override fun onDone(id: String) = finish(id)
         override fun onStop(id: String, interrupted: Boolean) = finish(id)
         @Deprecated("Legacy TTS callback")
@@ -91,6 +95,8 @@ internal class Pronunciation(context: Context) {
         if (!ready) return unavailable()
         // Reuse the same focus for rapid taps. Ignore callbacks from flushed utterances.
         val id = (++sequence).toString()
+        indicator.active = null
+        source = indicator.requested
         active = id
         main.removeCallbacks(timeout)
         main.postDelayed(timeout, 30000)
@@ -124,6 +130,8 @@ internal class Pronunciation(context: Context) {
     }
 
     private fun release() {
+        indicator.active = null
+        source = null
         active = null
         main.removeCallbacks(timeout)
         val request = focus

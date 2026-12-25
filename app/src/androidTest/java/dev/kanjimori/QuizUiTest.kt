@@ -28,7 +28,10 @@ class QuizUiTest {
     }
 
     private fun tap(text: String) {
-        find(text).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        val node = find(text)
+        if (text == "다음 문제" || text == "결과 확인하기") {
+            node.assertIsDisplayed().performClick()
+        } else node.performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
     }
 
     private fun answer(reading: String, correct: Boolean = true) {
@@ -65,7 +68,17 @@ class QuizUiTest {
                     check(bars.isAppearanceLightNavigationBars == !dark) { "Navigation bar contrast mismatch" }
             }
         }
+        fun openSettings() {
+            find("기록").performSemanticsAction(SemanticsActions.OnClick)
+            find("학습 기록").assertExists()
+            compose.onNodeWithContentDescription("설정").performClick()
+        }
+        fun leaveSettings() {
+            device.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            find("홈").assertExists()
+        }
         fun homePreview(name: String) {
+            leaveSettings()
             find("홈").performSemanticsAction(SemanticsActions.OnClick)
             find("첫 퀴즈에 도전해 봐요").assertExists()
             compose.waitForIdle()
@@ -77,20 +90,21 @@ class QuizUiTest {
             }
         }
         checkIcons(systemDark)
-        find("기록").performSemanticsAction(SemanticsActions.OnClick)
+        openSettings()
         find("라이트").performSemanticsAction(SemanticsActions.OnClick)
         checkIcons(false)
         compose.activityRule.scenario.recreate()
         find("라이트").assertIsSelected()
         checkIcons(false)
         homePreview("light.png")
-        find("기록").performSemanticsAction(SemanticsActions.OnClick)
+        openSettings()
         find("다크").performSemanticsAction(SemanticsActions.OnClick)
         checkIcons(true)
         homePreview("dark.png")
-        find("기록").performSemanticsAction(SemanticsActions.OnClick)
+        openSettings()
         find("시스템").performSemanticsAction(SemanticsActions.OnClick)
         checkIcons(systemDark)
+        leaveSettings()
         find("홈").performSemanticsAction(SemanticsActions.OnClick)
         find("첫 퀴즈에 도전해 봐요").assertExists()
         val bookPitch = context.resources.openRawResource(R.raw.pitches).bufferedReader().use { PitchBook(it.readText()) }
@@ -103,7 +117,7 @@ class QuizUiTest {
             val pitch = checkNotNull(bookPitch[Word(g,"はし","")])
             check(pitch.heights(pitch.drops.first(),true).joinToString("") { if(it) "H" else "L" } == expected)
         }
-        find("기록").performSemanticsAction(SemanticsActions.OnClick)
+        openSettings()
         tap("조절하기")
         find("잠깐 줄이기").assertIsSelected()
         fun adjust(title: String, value: Float) {
@@ -139,9 +153,15 @@ class QuizUiTest {
         find("발음 높낮이 표시").assertExists()
         find("끄기").assertIsSelected()
         tap("필요할 때")
+        leaveSettings()
         find("홈").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("오늘의 학습 시작하기", substring=true).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         find("쉴 휴").assertExists()
+        find("다음 한자").assertIsDisplayed()
+        tap("접기")
+        find("펼치기").assertExists()
+        tap("펼치기")
+        find("다음 한자").assertIsDisplayed()
         // A direct link must dismiss the explorer in one step, including after recreation.
         fun openRadical() {
             compose.onNodeWithText("사람 인  ›", substring = true)
@@ -193,6 +213,7 @@ class QuizUiTest {
         find("1 / 8").assertExists()
         compose.onNodeWithContentDescription("닫기").performSemanticsAction(SemanticsActions.OnClick)
         find("학습").performSemanticsAction(SemanticsActions.OnClick)
+        tap("연습 모드")
         find("사람과 나무 · 발음 조립").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         find("새 퀴즈 시작").performSemanticsAction(SemanticsActions.OnClick)
         val words = compose.activity.resources.openRawResource(R.raw.lessons).bufferedReader().useLines { lines ->
@@ -229,6 +250,7 @@ class QuizUiTest {
         find("1 / 1").assertExists()
         find("채점하기").assertIsNotEnabled()
         compose.onNodeWithContentDescription("닫기").performSemanticsAction(SemanticsActions.OnClick)
+        tap("연습 모드")
         tap("무한 퀴즈 시작")
         find("새 퀴즈 시작").performSemanticsAction(SemanticsActions.OnClick)
         find("1번째").assertExists()
@@ -261,6 +283,7 @@ class QuizUiTest {
         find("학습").performSemanticsAction(SemanticsActions.OnClick)
         find("N1").performSemanticsAction(SemanticsActions.OnClick)
         find("N1 · 정답을 맞힌 한자 0 / 1098자").assertExists()
+        tap("연습 모드")
         tap("N1 한자 모의고사 · 20문제")
         find("1 / 20").assertExists()
         compose.activityRule.scenario.recreate()
@@ -383,7 +406,7 @@ class ReadingAudioTest {
                         val q = item.value
                         if (q == null) Lesson(current.value, { heard.add(it) }) {}
                         else Quiz(state, {}, listOf(q), 0, answers.value, { heard.add(it) },
-                            { answers.value=listOf(it) }, {})
+                            { answers.value=listOf(it) })
                     }
                 }
             }

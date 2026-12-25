@@ -3,8 +3,6 @@ package dev.kanjimori
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,29 +28,19 @@ private fun ReadingRow(e: Entry, on: Boolean, speak: (String) -> Unit) {
     val readings = (if (on) e.f[3] else e.f[7]).split('、')
         .map { it to readingKana(it) }.filter { it.second.isNotBlank() }
     Row(fill, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
-        Badge(title)
+        Label(title,14,Gray,true)
         if (readings.isEmpty()) Label("—", 17, Gray)
         else FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             readings.forEach { (raw, kana) ->
-                TextButton(onClick = { speak(kana) },
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                    modifier = Modifier.heightIn(min = 48.dp).semantics {
-                        contentDescription = "$title $kana $listen"
-                    }) {
-                    Label(if (on) "$raw ($kana)" else raw, 17, Ink, true,
-                        Modifier.weight(1f, fill = false))
-                    Spacer(Modifier.width(4.dp))
-                    Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp), tint = Blue)
-                }
+                ListenButton(kana, "$title $kana $listen", speak, if (on) "$raw ($kana)" else raw)
             }
         }
     }
 }
 
 @Composable fun Lesson(e:Entry,speak:(String)->Unit, components: @Composable () -> Unit) {
-    Label(e.glyph,96,jp=true)
+    Label(e.glyph,84,jp=true)
     Label(e.meaning,23,bold=true)
-    Badge(if (e.expanded) s(R.string.stroke_count,e.radical,e.f[10]) else s(R.string.radical,e.radical))
     components()
     if (!e.expanded && e.glyph !in compositions) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap) {
         e.parts.split(" + ").forEachIndexed { i,part ->
@@ -61,36 +49,32 @@ private fun ReadingRow(e: Entry, on: Boolean, speak: (String) -> Unit) {
                 Modifier.background(Fog,round(15)).padding(horizontal=20.dp,vertical=10.dp),true)
         }
     }
-    Panel(Sky) {
-        Label(s(R.string.mnemonic),14,Blue,true)
-        Label(e.hint,16)
-    }
-    if (e.expanded) {
-        Panel {
-            ReadingRow(e, true, speak)
-            ReadingRow(e, false, speak)
-            HorizontalDivider(color=Fog)
-            Label(s(R.string.examples),14,Blue,true)
-            PitchExample(e.word(0,false), speak, fill)
-            val additional = remember(e) { e.additionalWords }
-            if (additional.isNotEmpty()) {
-                Label(s(R.string.more_readings),14,Blue,true)
-                additional.forEach { word -> PitchExample(word, speak, fill) }
-            }
+    var expanded by rememberSaveable(e.glyph) { mutableStateOf(true) }
+    val toggle = s(if (expanded) R.string.ui_fold else R.string.ui_expand)
+    Column(fill.clip(round(16)).background(Sky).clickable(onClickLabel=toggle) { expanded = !expanded }
+        .padding(horizontal=16.dp, vertical=12.dp)) {
+        Line {
+            Label(s(R.string.mnemonic),14,Blue,true,Modifier.weight(1f))
+            Label(toggle,13,Blue)
         }
-        return
+        AnimatedVisibility(expanded) {
+            Label(e.hint,16,modifier=Modifier.padding(top=8.dp))
+        }
     }
-    repeat(2) { i ->
-        if (i == 0 || e.hasKun) ReadingRow(e, i == 0, speak)
-        else Label(s(R.string.extra_read),14,Blue,true)
-        PitchExample(e.word(0,i==0), speak, fill)
-        HorizontalDivider(color=Fog)
-    }
-    Label(s(R.string.more_words), 16, bold = true, modifier = fill)
-    for (variant in 1 until e.variantCount) {
-        for (on in listOf(true, false)) {
-            val word = e.word(variant, on)
-            PitchExample(word, speak, fill)
+    Panel {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ReadingRow(e, true, speak)
+            if (e.expanded || e.hasKun) ReadingRow(e, false, speak)
+        }
+        val words = remember(e) {
+            if (e.expanded) listOf(e.word(0,false)) + e.additionalWords
+            else (0 until e.variantCount).flatMap { listOf(e.word(it,true), e.word(it,false)) }
+        }
+        Column(fill) {
+            words.forEach { word ->
+                HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+                PitchExample(word, speak, fill)
+            }
         }
     }
 }
@@ -101,7 +85,7 @@ fun ColumnScope.StudyScreen(st: StudyState, resume: () -> Unit, review: () -> Un
     val incomplete = st.incomplete
     val misses = st.misses
     Label(s(R.string.learn),26,bold=true,modifier=fill)
-    Label(s(R.string.scope),14,Gray,modifier=fill)
+
     var level by rememberSaveable { mutableStateOf(st.groups[st.active].first().level) }
     var limit by rememberSaveable { mutableIntStateOf(15) }
     Row(fill.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -119,46 +103,57 @@ fun ColumnScope.StudyScreen(st: StudyState, resume: () -> Unit, review: () -> Un
         } }
     }
     val mix = st.studied.count { it.level >= level }.coerceAtMost(20)
+    if(incomplete) Action(s(R.string.resume)){resume()}
+    if(misses.isNotEmpty()) Action(s(R.string.wrong_review,misses.size),Sky,Blue){review()}
     Panel(Sky) {
         Label(s(R.string.level_progress,level,solved,glyphs.size),16,bold=true)
         Meter(solved.toFloat()/glyphs.size)
         Label(if (solved == glyphs.size) s(R.string.badge_ready,level)
             else s(R.string.badge_left,level,glyphs.size-solved),14,Blue,true)
+    }
+    var practiceMode by rememberSaveable { mutableStateOf(false) }
+    Row(fill, horizontalArrangement=gap) {
+        FilterChip(!practiceMode, { practiceMode=false }, { Text(s(R.string.ui_lessons)) })
+        FilterChip(practiceMode, { practiceMode=true }, { Text(s(R.string.ui_practice)) })
+    }
+    if (practiceMode) {
         Action(s(R.string.mock,level)){practice(st.levelTest(level,false))}
         if(mix>0) Action(s(R.string.mix,level,mix),CardSurface,Blue){practice(st.levelTest(level,true))}
-        else Label(s(R.string.mix_empty),14,Gray)
-    }
-    if(incomplete) Action(s(R.string.resume)){resume()}
-    if(misses.isNotEmpty()) Action(s(R.string.wrong_review,misses.size),Sky,Blue){review()}
-    Panel {
-        Line {
-            Label(s(R.string.endless), 19, bold = true)
-            Label(s(R.string.record, st.progress.bestStreak), 13, Blue)
-        }
-        val count = st.studied.size
-        Label(if (count == 0) s(R.string.endless_empty) else s(R.string.endless_info, count), 14, Gray)
-        if (count > 0) Action(s(R.string.start_endless), onClick = endless)
-    }
-    Label(s(R.string.adaptive_info), 14, Gray, modifier = fill)
-    Action(s(R.string.tile_practice, titles[target])) { practice(st.tilePractice(group=target)) }
-    Action(s(R.string.contrast_practice), Sky, Blue) { practice(st.contrastPractice()) }
-    Label(s(R.string.learn_desc),14,Gray,modifier=fill)
-    selected.take(limit).forEachIndexed { number,i ->
-        val items=st.groups[i]
-        Row(fill.clip(round(20)).background(CardSurface).clickable {open(i)}.padding(18.dp),
-            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap) {
-            Badge((number+1).toString().padStart(2,'0'))
-            Column(Modifier.weight(1f)) {
-                Label(titles[i],17,bold=true)
-                Label(items.joinToString("  "){it.glyph},15,Gray)
+
+        Panel {
+            Line {
+                Label(s(R.string.endless), 19, bold = true)
+                Label(s(R.string.record, st.progress.bestStreak), 13, Blue)
             }
-            Label(s(R.string.rounds,st.rounds(i)),12,Gray)
+            val count = st.studied.size
+            Label(if (count == 0) s(R.string.endless_empty) else s(R.string.endless_info, count), 14, Gray)
+            if (count > 0) Action(s(R.string.start_endless), onClick = endless)
         }
+        Action(s(R.string.tile_practice, titles[target])) { practice(st.tilePractice(group=target)) }
+        Action(s(R.string.contrast_practice), Sky, Blue) { practice(st.contrastPractice()) }
+
+    } else {
+        selected.take(limit).forEachIndexed { number,i ->
+            val items=st.groups[i]
+            Row(fill.clip(round(20)).background(CardSurface).clickable {open(i)}.padding(18.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=gap) {
+                Badge((number+1).toString().padStart(2,'0'))
+                Column(Modifier.weight(1f)) {
+                    Label(titles[i],17,bold=true)
+                    Label(items.joinToString("  "){it.glyph},15,Gray)
+                }
+                Label(s(R.string.rounds,st.rounds(i)),12,Gray)
+            }
+        }
+        if(limit<selected.size) Action(s(R.string.more),Sky,Blue){limit+=15}
     }
-    if(limit<selected.size) Action(s(R.string.more),Sky,Blue){limit+=15}
     var info by rememberSaveable { mutableStateOf(false) }
     TextButton({info=!info}) { Text(s(if(info) R.string.hide else R.string.info)) }
-    if(info) Label(s(R.string.license),14,Gray,modifier=fill)
+    if(info) {
+        Label(s(R.string.scope),14,Gray,modifier=fill)
+        Label(s(R.string.adaptive_info),14,Gray,modifier=fill)
+        Label(s(R.string.license),14,Gray,modifier=fill)
+    }
 }
 
 @Composable

@@ -48,7 +48,11 @@ internal fun RootLink(st: StudyState, e: Entry?, open: (String) -> Unit) {
         val pair = book.parts[e.glyph]
         Panel {
             TextButton({ open(e.radical) }, contentPadding = PaddingValues(0.dp)) {
-                Label("부수  " + (guide?.label ?: e.radical) + "   " + guide?.title.orEmpty() + "  ›",16,Blue,true)
+                val name = guide?.label ?: e.radical
+                val title = if (e.expanded) androidx.compose.ui.res.stringResource(
+                    dev.kanjimori.designsystem.R.string.stroke_count, name, e.f[10]
+                ) else "부수  $name"
+                Label(title + "   " + guide?.title.orEmpty() + "  ›",16,Blue,true)
             }
             if (pair != null) {
                 Line {
