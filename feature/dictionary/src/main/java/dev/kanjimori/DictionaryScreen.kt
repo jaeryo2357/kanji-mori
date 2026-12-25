@@ -19,8 +19,6 @@ import dev.kanjimori.designsystem.R
 @Composable
 fun ColumnScope.DictionaryScreen(st: StudyState, detail: (Entry) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    Label(s(R.string.dictionary),26,bold=true,modifier=fill)
-    Label(s(R.string.mastery_rule),14,Gray,modifier=fill)
     OutlinedTextField(query,{query=it},fill,singleLine=true,shape=round(16),
         leadingIcon={Icon(Icons.Default.Search,null)},
         placeholder={Text(s(R.string.search))},
