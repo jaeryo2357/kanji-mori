@@ -2,6 +2,8 @@ package dev.kanjimori
 
 import androidx.compose.ui.test.*
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
@@ -101,15 +103,6 @@ class QuizUiTest {
             val pitch = checkNotNull(bookPitch[Word(g,"はし","")])
             check(pitch.heights(pitch.drops.first(),true).joinToString("") { if(it) "H" else "L" } == expected)
         }
-        fun capturePitch(name: String) {
-            compose.waitForIdle()
-            if (androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("preview") == "true") {
-                device.uiAutomation.waitForIdle(400, 5000)
-                val image = checkNotNull(device.uiAutomation.takeScreenshot())
-                context.openFileOutput(name, 0).use { image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
-                image.recycle()
-            }
-        }
         find("기록").performSemanticsAction(SemanticsActions.OnClick)
         tap("조절하기")
         find("잠깐 줄이기").assertIsSelected()
@@ -123,7 +116,6 @@ class QuizUiTest {
         find("일시 정지 요청").assertIsSelected()
         find("70%").assertExists()
         find("0.8배").assertExists()
-        capturePitch("pitch.png")
         tap("그대로 재생")
         find("그대로 재생").assertIsSelected()
         adjust("발음 음량", 0f)
@@ -169,7 +161,6 @@ class QuizUiTest {
         val holiday = compose.onNodeWithTag("word-休日")
         holiday.performScrollTo().assertHasClickAction()
         compose.onNodeWithTag("pitch-休日").assertDoesNotExist()
-        capturePitch("lesson.png")
         holiday.performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(900)
         compose.onNodeWithTag("pitch-preview").assertExists()
@@ -368,12 +359,32 @@ class ReadingAudioTest {
         val entries = context.resources.openRawResource(R.raw.lessons).bufferedReader().useLines { lines ->
             lines.filter { it.isNotBlank() }.map { Entry(it.split('|')) }.associateBy { it.glyph }
         }
+        val state = StudyState(Catalog(entries.values.toList()),Progress())
+        val item = androidx.compose.runtime.mutableStateOf<Item?>(null)
+        val answers = androidx.compose.runtime.mutableStateOf(emptyList<String>())
         val current = androidx.compose.runtime.mutableStateOf(entries.getValue("休"))
+        fun capture(name: String) {
+            compose.waitForIdle()
+            if (androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("preview") == "true") {
+                val device = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                device.uiAutomation.waitForIdle(400, 5000)
+                val image = checkNotNull(device.uiAutomation.takeScreenshot())
+                context.openFileOutput(name, 0).use { image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
+                image.recycle()
+            }
+        }
         val heard = mutableListOf<String>()
         compose.setContent {
             KanjiTheme(false) {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Lesson(current.value, { heard.add(it) }) {}
+                androidx.compose.runtime.key(current.value.glyph,item.value) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                        horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,
+                        verticalArrangement=gap) {
+                        val q = item.value
+                        if (q == null) Lesson(current.value, { heard.add(it) }) {}
+                        else Quiz(state, {}, listOf(q), 0, answers.value, { heard.add(it) },
+                            { answers.value=listOf(it) }, {})
+                    }
                 }
             }
         }
@@ -392,5 +403,39 @@ class ReadingAudioTest {
         compose.onAllNodesWithContentDescription("훈독 ", substring = true).assertCountEquals(0)
         check(readingKana("-ど.まり") == "どまり")
         check(readingKana("—").isEmpty())
+        compose.runOnIdle { current.value = entries.getValue("無") }
+        play("無くす","なくす")
+        play("無くなる","なくなる")
+        play("無理","むり")
+        play("無し","なし")
+        capture("lesson.png")
+        val who = entries.getValue("誰")
+        val glyph = Item(who, Kind.Glyph)
+        check(glyph.glyphHint == "だれ")
+        compose.runOnIdle { item.value = glyph }
+        compose.onNodeWithText("누구").assertExists()
+        compose.onNodeWithText("だれ").assertExists()
+        compose.onNodeWithText("□",substring=true).assertDoesNotExist()
+        capture("pitch.png")
+        compose.onNodeWithContentDescription("발음 듣기").performClick()
+        compose.runOnIdle { check(heard.single() == "だれ"); heard.clear() }
+        compose.onNodeWithText("誰").performScrollTo().performClick()
+        compose.onNodeWithText("정답이에요!").assertExists()
+        compose.onNodeWithContentDescription("발음 듣기").performScrollTo().performClick()
+        compose.runOnIdle { check(heard.single() == "だれ") }
+        var extras = 0
+        entries.values.forEach { e ->
+            if (e.expanded && e.f[2].isNotBlank()) e.f[2].split(" · ").forEach {
+                check(it.substringBefore('（').contains(e.glyph) && it.endsWith("）"))
+                check(it.substringAfter('（',"").dropLast(1).isNotEmpty())
+                extras++
+            }
+            e.kinds.forEach { kind ->
+                val q = Item(e,kind)
+                check(q.prompt.isNotBlank() && q.prompt != "□" && q.sound.isNotBlank())
+                check("□ ·" !in q.prompt || q.maskedWord != null)
+            }
+        }
+        check(extras == 2964)
     }
 }

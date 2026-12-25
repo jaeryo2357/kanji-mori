@@ -43,19 +43,38 @@ import dev.kanjimori.designsystem.R
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         submit(value)
     }
+    val single = q.kind == Kind.Sentence && q.e.expanded && q.maskedWord == null
+    val question = if (single) Kind.Glyph else q.kind
     Line {
-        Badge(stringArrayResource(R.array.types)[q.kind.ordinal])
+        Badge(stringArrayResource(R.array.types)[question.ordinal])
         Label(if (run == null) s(R.string.right,score) else s(R.string.streak,run.streak),14,Green,true)
     }
-    Label(stringArrayResource(R.array.prompts)[q.kind.ordinal],21,bold=true,modifier=fill)
-    Column(fill.heightIn(min=132.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=center) {
-        val size=when(q.kind) {
-            Kind.Sentence -> 25
-            Kind.Glyph -> 36
-            else -> if(q.prompt.length==1) 88 else if(q.prompt.length>3) 44 else 58
+    Label(stringArrayResource(R.array.prompts)[question.ordinal],20,bold=true,modifier=fill)
+    Column(fill.heightIn(min=118.dp).padding(vertical=8.dp),
+        verticalArrangement=Arrangement.Center,horizontalAlignment=center) {
+        when {
+            q.kind == Kind.Glyph || single -> {
+                val meaning = if (single) q.word.gloss else q.e.meaning
+                Label(meaning,if (meaning.length > 7) 24 else 32,bold=true)
+                if (q.glyphHint.isNotEmpty()) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Label(q.glyphHint,18,Gray,modifier=Modifier.weight(1f,fill=false),jp=true)
+                        if (picked == null) IconButton({ speak(q.sound) }) {
+                            Icon(Icons.Default.PlayArrow,s(R.string.listen),tint=Blue)
+                        }
+                    }
+                }
+            }
+            q.kind == Kind.Sentence -> {
+                Label(q.prompt,25,jp=true)
+                Label(q.translation,16,Gray)
+            }
+            q.e.expanded && (q.kind == Kind.Tiles || q.kind == Kind.Kun) -> {
+                Label(q.word.text,if (q.word.text.length > 4) 32 else 46,jp=true)
+                Label(q.word.gloss,17,Gray)
+            }
+            else -> Label(q.prompt,when { q.prompt.length==1 -> 78; q.prompt.length>3 -> 36; else -> 48 },jp=true)
         }
-        Label(q.prompt,size,bold=q.kind==Kind.Glyph,jp=q.kind!=Kind.Glyph)
-        if(q.kind==Kind.Sentence) Label(q.translation,16,Gray)
     }
     if(assembly && picked==null) {
         var chosen by remember(q,pos,st.session.seed) { mutableStateOf(st.session.tiles) }
@@ -112,7 +131,9 @@ import dev.kanjimori.designsystem.R
                         Box(Modifier.heightIn(min=78.dp).padding(8.dp),contentAlignment=Alignment.Center) {
                             Text(option,color=accent,fontWeight=FontWeight.SemiBold,
                                 fontSize=when {option.length==1->34;option.length>5->16;else->19}.sp,
-                                textAlign=TextAlign.Center,lineHeight=30.sp)
+                                textAlign=TextAlign.Center,lineHeight=34.sp,
+                                fontFamily=if (q.kind == Kind.Glyph || q.kind == Kind.Sentence)
+                                    androidx.compose.ui.text.font.FontFamily.Serif else null)
                             if(correct||wrong) Icon(if(correct) Icons.Default.Check else Icons.Default.Close,
                                 null,Modifier.size(16.dp).align(Alignment.TopEnd),tint=accent)
                         }
@@ -131,9 +152,9 @@ import dev.kanjimori.designsystem.R
                     Label(s(R.string.answer,q.answer),19,bold=true)
                     if(!ok) Label(s(R.string.selected,picked.orEmpty()),14,Gray)
                 }
-                if(q.kind!=Kind.Meaning && q.kind!=Kind.Glyph)
-                    IconButton({speak(q.sound)}) { Icon(Icons.Default.PlayArrow,s(R.string.listen),tint=color) }
+                IconButton({speak(q.sound)}) { Icon(Icons.Default.PlayArrow,s(R.string.listen),tint=color) }
             }
+            if (q.kind == Kind.Glyph || q.kind == Kind.Meaning) Label(q.word.label,16,color,true)
             Label(q.explain(picked.orEmpty(),st.entries))
             if(!ok) Label(s(R.string.saved),13,Gray)
             Action(s(if(run == null && pos==queue.lastIndex) R.string.results else R.string.next),color,onClick=next)

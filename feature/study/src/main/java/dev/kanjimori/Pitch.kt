@@ -135,52 +135,63 @@ private object AboveWord : PopupPositionProvider {
 @Composable
 fun PitchExample(word: Word, speak: (String) -> Unit, modifier: Modifier = Modifier) {
     val ui = LocalPitch.current
-    val pitch = ui.book?.get(word)
-    if (ui.mode == DisplayMode.OFF || pitch == null) {
-        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            Label(word.label,15,modifier=Modifier.weight(1f))
+    val pitch = ui.book?.get(word)?.takeUnless { ui.mode == DisplayMode.OFF }
+    Column(modifier) {
+        Row(fill.clip(round(14)).background(Blue.copy(alpha = .07f)),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                if (pitch == null) WordTitle(word)
+                else PitchLink(word,pitch,speak)
+            }
             IconButton({ speak(word.reading) }) {
                 Icon(Icons.Default.PlayArrow, word.text + " " + stringResource(R.string.listen), tint=Blue)
             }
         }
-        return
+        if (pitch != null && ui.mode == DisplayMode.ALWAYS) PitchChart(word,pitch,false)
     }
+}
+
+@Composable
+private fun WordTitle(word: Word, modifier: Modifier = Modifier) {
+    Column(modifier.padding(start=12.dp,top=8.dp,bottom=8.dp)) {
+        Label(word.text,17,Ink,true,jp=true)
+        Label(listOf(word.reading,word.gloss).filter { it.isNotBlank() }.joinToString(" · "),14,Gray)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+private fun PitchLink(word: Word, pitch: Pitch, speak: (String) -> Unit) {
     var details by rememberSaveable(word.text, word.reading) { mutableStateOf(false) }
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     var preview by remember { mutableStateOf(false) }
     LaunchedEffect(pressed) { if (!pressed) preview = false }
-    Column(modifier) {
-        Box {
-            Row(fill.heightIn(min = 48.dp).clip(round(12))
-                .background(if (pressed) Sky else Blue.copy(alpha = .075f))
-                .testTag("word-" + word.text)
-                .combinedClickable(interactionSource = interactions, indication = LocalIndication.current,
-                    role = Role.Button, onClickLabel = "발음 상세 보기",
-                    onLongClickLabel = "높낮이 미리보기", onLongClick = {
-                        if (pressed) preview = true else details = true
-                    }, onClick = { details = true })
-                .padding(start = 11.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Label(word.text,17,Blue,true,jp=true)
-                    Label(word.reading + " · " + word.gloss,14,Gray)
-                }
-                val tint = Blue
-                Canvas(Modifier.size(16.dp)) {
-                    val mid = Offset(size.width * .66f, center.y)
-                    drawLine(tint, Offset(size.width*.36f,size.height*.2f),mid,2.dp.toPx())
-                    drawLine(tint, mid, Offset(size.width*.36f,size.height*.8f),2.dp.toPx())
-                }
-            }
-            if (preview && pressed) Popup(popupPositionProvider = AboveWord) {
-                Surface(Modifier.testTag("pitch-preview").padding(8.dp),
-                    shape = round(16), color = CardSurface, shadowElevation = 6.dp) {
-                    Box(Modifier.padding(14.dp)) { Contour(pitch, pitch.drops.first(), false) }
-                }
+    Box {
+        Row(fill.heightIn(min = 48.dp).clip(round(12))
+            .background(if (pressed) Sky else Color.Transparent)
+            .testTag("word-" + word.text)
+            .combinedClickable(interactionSource = interactions, indication = LocalIndication.current,
+                role = Role.Button, onClickLabel = "발음 상세 보기",
+                onLongClickLabel = "높낮이 미리보기", onLongClick = {
+                    if (pressed) preview = true else details = true
+                }, onClick = { details = true })
+            .padding(end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            WordTitle(word, Modifier.weight(1f))
+            val tint = Blue
+            Canvas(Modifier.size(16.dp)) {
+                val mid = Offset(size.width * .66f, center.y)
+                drawLine(tint, Offset(size.width*.36f,size.height*.2f),mid,2.dp.toPx())
+                drawLine(tint, mid, Offset(size.width*.36f,size.height*.8f),2.dp.toPx())
             }
         }
-        if (ui.mode == DisplayMode.ALWAYS) PitchChart(word,pitch,false)
+        if (preview && pressed) Popup(popupPositionProvider = AboveWord) {
+            Surface(Modifier.testTag("pitch-preview").padding(8.dp),
+                shape = round(16), color = CardSurface, shadowElevation = 6.dp) {
+                Box(Modifier.padding(14.dp)) { Contour(pitch, pitch.drops.first(), false) }
+            }
+        }
     }
     if (details) ModalBottomSheet(onDismissRequest = { details = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -190,7 +201,7 @@ fun PitchExample(word: Word, speak: (String) -> Unit, modifier: Modifier = Modif
             Line {
                 Column(Modifier.weight(1f)) {
                     Label(word.text,30,bold=true,jp=true)
-                    Label(word.gloss,16,Gray)
+                    if (word.gloss.isNotBlank()) Label(word.gloss,16,Gray)
                 }
                 FilledTonalButton({ speak(word.reading) }) { Text("발음 듣기") }
             }

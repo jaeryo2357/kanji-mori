@@ -13,11 +13,13 @@ data class Item @JvmOverloads constructor(val e: Entry, val kind: Kind, val vari
     val word get() = if (kind == Kind.Sentence && variant > 0) e.word(1, variant == 1)
         else e.word(variant, kind == Kind.On)
     val translation get() = e.sentence(variant, true)
+    val maskedWord get() = if (e.expanded) e.focus.takeIf { s -> s.any { it != '□' } } else null
+    val glyphHint get() = if (e.expanded) listOfNotNull(maskedWord, word.reading).joinToString(" · ") else ""
     val prompt get() = when (kind) {
         Kind.Meaning -> e.glyph
-        Kind.Glyph -> if (e.expanded) e.meaning + "\n" + e.focus + " · " + e.f[5] else e.meaning
+        Kind.Glyph -> if (e.expanded) e.meaning + "\n" + glyphHint else e.meaning
         Kind.On -> if (e.expanded) e.glyph else word.text
-        Kind.Sentence -> e.sentence(variant)
+        Kind.Sentence -> if (e.expanded) maskedWord ?: word.gloss else e.sentence(variant)
         else -> if (e.expanded) word.text + "\n" + word.gloss else word.text
     }
     val answer get() = when (kind) {
