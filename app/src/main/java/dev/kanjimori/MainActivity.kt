@@ -355,7 +355,7 @@ private fun App(current: StudyState, model: StudyViewModel, appearance: Appearan
 private fun FixedAction(content: @Composable () -> Unit) {
     Surface(color = CardSurface, shadowElevation = 3.dp) {
         Box(fill.windowInsetsPadding(WindowInsets.safeDrawing.only(
-            WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)), contentAlignment = center) {
+            WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)), contentAlignment = Alignment.Center) {
             Box(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
                 content()
             }
