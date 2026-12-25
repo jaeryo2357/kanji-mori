@@ -25,7 +25,7 @@ import dev.kanjimori.designsystem.R
 
 
 @Composable fun Quiz(st:StudyState, tiles:(String)->Unit, queue:List<Item>, pos:Int, answers:List<String>,
-    speak:(String)->Unit, submit:(String)->Unit, next:()->Unit) {
+    speak:(String)->Unit, submit:(String)->Unit) {
     val run = st.session.marathon
     val q=queue[pos]
     val picked=answers.getOrNull(pos)
@@ -45,11 +45,10 @@ import dev.kanjimori.designsystem.R
     }
     val single = q.kind == Kind.Sentence && q.e.expanded && q.maskedWord == null
     val question = if (single) Kind.Glyph else q.kind
-    Line {
-        Badge(stringArrayResource(R.array.types)[question.ordinal])
+    Row(fill, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
+        Label(stringArrayResource(R.array.prompts)[question.ordinal],18,bold=true,modifier=Modifier.weight(1f))
         Label(if (run == null) s(R.string.right,score) else s(R.string.streak,run.streak),14,Green,true)
     }
-    Label(stringArrayResource(R.array.prompts)[question.ordinal],20,bold=true,modifier=fill)
     Column(fill.heightIn(min=118.dp).padding(vertical=8.dp),
         verticalArrangement=Arrangement.Center,horizontalAlignment=center) {
         when {
@@ -59,9 +58,7 @@ import dev.kanjimori.designsystem.R
                 if (q.glyphHint.isNotEmpty()) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Label(q.glyphHint,18,Gray,modifier=Modifier.weight(1f,fill=false),jp=true)
-                        if (picked == null) IconButton({ speak(q.sound) }) {
-                            Icon(Icons.Default.PlayArrow,s(R.string.listen),tint=Blue)
-                        }
+                        if (picked == null) ListenButton(q.sound, s(R.string.listen), speak)
                     }
                 }
             }
@@ -152,12 +149,11 @@ import dev.kanjimori.designsystem.R
                     Label(s(R.string.answer,q.answer),19,bold=true)
                     if(!ok) Label(s(R.string.selected,picked.orEmpty()),14,Gray)
                 }
-                IconButton({speak(q.sound)}) { Icon(Icons.Default.PlayArrow,s(R.string.listen),tint=color) }
+                ListenButton(q.sound, s(R.string.listen), speak)
             }
             if (q.kind == Kind.Glyph || q.kind == Kind.Meaning) Label(q.word.label,16,color,true)
             Label(q.explain(picked.orEmpty(),st.entries))
             if(!ok) Label(s(R.string.saved),13,Gray)
-            Action(s(if(run == null && pos==queue.lastIndex) R.string.results else R.string.next),color,onClick=next)
         }
     }
 }
