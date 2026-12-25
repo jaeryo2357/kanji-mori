@@ -124,11 +124,9 @@ class DailyReceiver : BroadcastReceiver() {
 }
 
 @Composable
-internal fun DailyHeader(st: StudyState, day: Long) {
-    val daily = st.progress.daily
+internal fun DailyHeader() {
     val context = LocalContext.current
     val reminder = remember(context) { DailyReminder(context) }
-    val days = remember(daily, day) { studyDays(daily, day) }
     var show by rememberSaveable { mutableStateOf(false) }
     var granted by remember { mutableStateOf(reminder.allowed()) }
     var enabled by remember { mutableStateOf(reminder.enabled) }
@@ -169,7 +167,6 @@ internal fun DailyHeader(st: StudyState, day: Long) {
             Text(if (enabled && granted) s(R.string.reminder_on, format(minutes)) else s(R.string.reminder_off))
         }
     }
-    TrophyHeader(st, day, days)
     val clockTheme = if (Fog.luminance() < 0.5f) android.R.style.Theme_Material_Dialog_Alert
         else android.R.style.Theme_Material_Light_Dialog_Alert
     if (show) AlertDialog(
