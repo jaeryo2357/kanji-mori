@@ -199,7 +199,6 @@ fun ColumnScope.Results(st: StudyState, start: (List<Item>) -> Unit, home: () ->
         Action(s(R.string.wrong_review,failed.size)){start(failed.map { it.first }.shuffled())}
         failed.forEach { (q, selected) ->
             Label(q.prompt+"   →   "+q.answer,17,bold=true,modifier=fill)
-            if (q.kind == Kind.Glyph || q.kind == Kind.Meaning) Label(q.word.label,16,color,true)
             Label(q.explain(selected,st.entries),14,Gray,modifier=fill)
             HorizontalDivider()
         }
