@@ -1,7 +1,12 @@
 package dev.kanjimori
 
 import androidx.compose.animation.*
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,7 +77,7 @@ fun round(n: Int) = RoundedCornerShape(n.dp)
         fontFamily=if(jp) FontFamily.Serif else FontFamily.Default)
 }
 @Composable fun Panel(bg: Color = CardSurface, content: @Composable ColumnScope.()->Unit) {
-    Column(fill.background(bg,round(22)).padding(18.dp),verticalArrangement=gap,content=content)
+    Column(fill.background(bg,round(20)).padding(16.dp),verticalArrangement=gap,content=content)
 }
 @Composable fun Line(content: @Composable RowScope.()->Unit) {
     Row(fill,horizontalArrangement=Arrangement.SpaceBetween,
@@ -107,6 +112,74 @@ fun round(n: Int) = RoundedCornerShape(n.dp)
                     Label(s(listOf(R.string.seen,R.string.attempts,R.string.rate)[i]),12,Gray)
                 }
             }
+        }
+    }
+}
+
+
+// Track the tapped control, since different words can have identical readings.
+class PlaybackIndicator {
+    var active by mutableStateOf<Any?>(null)
+    var requested: Any? = null
+        private set
+
+    fun request(token: Any, start: () -> Unit) {
+        requested = token
+        try { start() } finally { requested = null }
+    }
+}
+
+val LocalPlayback = staticCompositionLocalOf<PlaybackIndicator?> { null }
+
+@Composable
+fun ListenButton(reading: String, description: String, speak: (String) -> Unit, label: String? = null) {
+    val indicator = LocalPlayback.current
+    val token = remember(reading, description) { Any() }
+    val playing = indicator?.active === token
+    val background by animateColorAsState(if (playing) Blue else Sky, label = "speaker")
+    val tint = if (playing) MaterialTheme.colorScheme.onPrimary else Blue
+    val status = s(R.string.ui_playing)
+    val target = Modifier.heightIn(min = 48.dp).semantics {
+        contentDescription = description
+        if (playing) stateDescription = status
+    }
+    val play: () -> Unit = {
+        if (indicator == null) speak(reading)
+        else indicator.request(token) { speak(reading) }
+    }
+    if (label == null) {
+        IconButton(play, target.width(48.dp)) {
+            Box(Modifier.size(34.dp).background(background, round(17)), contentAlignment = center) {
+                SpeakerGlyph(tint, playing, Modifier.size(21.dp))
+            }
+        }
+    } else {
+        TextButton(play, target, contentPadding = PaddingValues(0.dp)) {
+            Row(Modifier.background(background, round(11)).padding(horizontal = 9.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Label(label, 16, if (playing) tint else Ink, true, Modifier.weight(1f, fill = false))
+                SpeakerGlyph(tint, playing, Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeakerGlyph(tint: Color, playing: Boolean, modifier: Modifier) {
+    val wave = if (playing) rememberInfiniteTransition(label = "voice").animateFloat(
+        initialValue = .25f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(280), RepeatMode.Reverse), label = "wave"
+    ) else null
+    Canvas(modifier) {
+        val u = size.minDimension / 24f
+        drawPath(Path().apply {
+            moveTo(2*u, 9*u); lineTo(6*u, 9*u); lineTo(12*u, 4*u)
+            lineTo(12*u, 20*u); lineTo(6*u, 15*u); lineTo(2*u, 15*u); close()
+        }, tint)
+        for (r in listOf(5f, 9f)) {
+            drawArc(tint, -47f, 94f, false, Offset((12-r)*u, (12-r)*u),
+                Size(2*r*u, 2*r*u), alpha = if (r > 5) wave?.value ?: 1f else 1f,
+                style = Stroke(2.1f*u, cap = StrokeCap.Round))
         }
     }
 }
