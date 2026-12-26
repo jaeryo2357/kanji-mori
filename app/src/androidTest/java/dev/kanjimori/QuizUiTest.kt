@@ -434,7 +434,25 @@ class ReadingAudioTest {
         listOf("なくなる · 없어지다", "むり · 무리·불가능", "なし · 없음").forEach {
             compose.onNodeWithText(it).assertExists()
         }
+        val n5 = entries.values.filter { it.level == "N5" }
+        check(n5.size == 93 && n5.all { it.origin != null })
+        check(origins.all { (glyph, origin) ->
+            glyph in entries && origin.description.isNotBlank() &&
+                origin.related.all { it.toString() in origins }
+        })
+        val plain = entries.values.first { it.origin == null && it.mnemonic == null }
+        check(plain.hint == plain.word(0, false).label)
+        compose.runOnIdle { current.value = plain }
+        compose.onNodeWithText("글자의 유래", substring = true).assertDoesNotExist()
+        compose.runOnIdle { current.value = entries.getValue("自") }
+        compose.onNodeWithText("글자의 유래 · 상형").assertIsDisplayed()
+        compose.onNodeWithText("갑골문").assertExists()
+        compose.onNodeWithText("손끝으로", substring = true).assertDoesNotExist()
         capture("lesson.png")
+        compose.onNodeWithText("鼻").performScrollTo().performClick()
+        compose.onNodeWithText("鼻 · 형성").assertExists()
+        compose.onNodeWithText("창작 암기법 보기").performScrollTo().performClick()
+        compose.onNodeWithText("손끝으로", substring = true).assertExists()
         val who = entries.getValue("誰")
         val glyph = Item(who, Kind.Glyph)
         check(glyph.glyphHint == "だれ")

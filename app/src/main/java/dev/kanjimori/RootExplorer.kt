@@ -171,7 +171,7 @@ internal fun RootExplorer(st: StudyState, initial: String, send: (Intent) -> Uni
                         Label(entry.meaning,20,bold=true)
                         Label(entry.word(0,false).label,16,Blue,true)
                         RootLink(st,entry) { root=it; glyph="" }
-                        Panel { Label("연상 기억법",14,Blue,true); Label(entry.hint) }
+                        OriginCard(entry)
                     }
                     root.startsWith("@") -> {
                         val part = root.drop(1)
