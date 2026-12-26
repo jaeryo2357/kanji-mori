@@ -38,6 +38,120 @@ private fun ReadingRow(e: Entry, on: Boolean, speak: (String) -> Unit) {
     }
 }
 
+@Composable
+fun OriginCard(entry: Entry) = key(entry.glyph) {
+    val origin = entry.origin
+    val mnemonic = entry.mnemonic
+    if (origin != null || mnemonic != null) {
+        var expanded by rememberSaveable { mutableStateOf(origin != null) }
+        var related by rememberSaveable { mutableStateOf("") }
+        var showTip by rememberSaveable { mutableStateOf(false) }
+        val toggle = s(if (expanded) R.string.ui_fold else R.string.ui_expand)
+        Column(fill.background(Sky, round(16)).padding(horizontal = 16.dp)) {
+            Row(fill.heightIn(min = 48.dp).clickable(onClickLabel = toggle) { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically) {
+                Label(origin?.let { "글자의 유래 · ${it.kind}" } ?: "창작 암기법", 15, Blue, true, Modifier.weight(1f))
+                Label(toggle, 13, Blue)
+            }
+            if (expanded) {
+                if (origin != null) {
+                    Label(origin.description, 16)
+                    if (entry.glyph == "自") NoseHistory()
+                    OriginSource(origin)
+                    if (origin.related.isNotEmpty()) {
+                        Row(fill, verticalAlignment = Alignment.CenterVertically) {
+                            Label("함께 보기", 13, Gray, true, Modifier.weight(1f))
+                            origin.related.forEach { c ->
+                                val glyph = c.toString()
+                                TextButton(onClick = { related = if (related == glyph) "" else glyph }) {
+                                    Label(glyph, 21, Blue, related == glyph, jp = true)
+                                }
+                            }
+                        }
+                        origins[related]?.let { other ->
+                            Column(fill.background(Fog, round(12)).padding(12.dp)) {
+                                Label("$related · ${other.kind}", 14, Blue, true)
+                                Label(other.description)
+                                OriginSource(other)
+                            }
+                        }
+                    }
+                }
+                if (mnemonic != null) {
+                    if (origin != null) {
+                        TextButton(onClick = { showTip = !showTip }) {
+                            Label(if (showTip) "창작 암기법 닫기" else "창작 암기법 보기", 14, Blue)
+                        }
+                    }
+                    if (origin == null || showTip) Label(mnemonic, 15, modifier = Modifier.padding(bottom = 14.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OriginSource(origin: KanjiOrigin) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    var failed by remember(origin) { mutableStateOf(false) }
+    TextButton(onClick = {
+        failed = runCatching { uri.openUri(origin.url) }.isFailure
+    }) { Label("출처 · ${origin.source}  ↗", 13, Blue, true) }
+    if (failed) Label("브라우저를 열 수 없어요.", 13, Gray)
+}
+
+// Simplified teaching sketches of selected forms, not facsimiles.
+@Composable
+private fun NoseHistory() {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    var failed by remember { mutableStateOf(false) }
+    val ink = Ink
+    Column(fill.padding(top = 12.dp).clip(round(12)).background(Fog).clickable {
+        failed = runCatching { uri.openUri("https://chardb.iis.sinica.edu.tw/evolution.jsp?cid=20028") }.isFailure
+    }.padding(10.dp), horizontalAlignment = center) {
+        Line {
+            listOf("갑골문", "금문", "소전", "현재").forEachIndexed { i, title ->
+                if (i > 0) Label("›", 17, Gray)
+                Column(Modifier.weight(1f), horizontalAlignment = center) {
+                    Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                        if (i == 3) Label("自", 30, ink, jp = true)
+                        else Canvas(Modifier.size(32.dp)) {
+                            val unit = size.minDimension / 32f
+                            fun stroke(vararg xy: Int) {
+                                val points = xy.toList().chunked(2).map { androidx.compose.ui.geometry.Offset(it[0]*unit, it[1]*unit) }
+                                drawPoints(points, androidx.compose.ui.graphics.PointMode.Polygon, ink, 1.8f*unit,
+                                    androidx.compose.ui.graphics.StrokeCap.Round)
+                            }
+                            when (i) {
+                                0 -> {
+                                    stroke(12,2, 12,8, 5,25, 6,30)
+                                    stroke(20,2, 20,8, 27,25, 26,30)
+                                    stroke(12,8, 20,8)
+                                    stroke(7,21, 16,18, 25,21)
+                                    stroke(5,25, 16,23, 27,25)
+                                }
+                                1 -> {
+                                    stroke(11,2, 11,8, 6,13, 8,27, 12,30, 20,30, 24,27, 26,13, 21,8, 21,2)
+                                    stroke(11,8, 21,8)
+                                    stroke(7,16, 25,16)
+                                    stroke(8,23, 24,23)
+                                }
+                                else -> {
+                                    stroke(7,2, 7,25, 10,29, 22,29, 25,25, 25,2)
+                                    for (y in listOf(7,14,21)) stroke(7,y, 25,y)
+                                }
+                            }
+                        }
+                    }
+                    Label(title, 12, Gray)
+                }
+            }
+        }
+        Label(if (failed) "브라우저를 열 수 없어요." else "간략도 · 중앙연구원 원문 보기 ↗", 12, Blue,
+            modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
 @Composable fun Lesson(e:Entry,speak:(String)->Unit, components: @Composable () -> Unit) {
     Label(e.glyph,84,jp=true)
     Label(e.meaning,23,bold=true)
@@ -49,18 +163,7 @@ private fun ReadingRow(e: Entry, on: Boolean, speak: (String) -> Unit) {
                 Modifier.background(Fog,round(15)).padding(horizontal=20.dp,vertical=10.dp),true)
         }
     }
-    var expanded by rememberSaveable(e.glyph) { mutableStateOf(true) }
-    val toggle = s(if (expanded) R.string.ui_fold else R.string.ui_expand)
-    Column(fill.clip(round(16)).background(Sky).clickable(onClickLabel=toggle) { expanded = !expanded }
-        .padding(horizontal=16.dp, vertical=12.dp)) {
-        Line {
-            Label(s(R.string.mnemonic),14,Blue,true,Modifier.weight(1f))
-            Label(toggle,13,Blue)
-        }
-        AnimatedVisibility(expanded) {
-            Label(e.hint,16,modifier=Modifier.padding(top=8.dp))
-        }
-    }
+    OriginCard(e)
     Panel {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             ReadingRow(e, true, speak)
